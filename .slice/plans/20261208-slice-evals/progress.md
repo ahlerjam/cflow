@@ -144,3 +144,9 @@ The `total_cost_usd` of every `result` line in a `/goal` session is the session 
   base plugin would otherwise never stop the harness; left-out runs are listed in `report.md` and make the exit 2;
   tests for these. Not applied: scoring skipped for idle runs, merged jq calls, budget redistribution after an idle
   run (no money was spent).
+- Real runs on the final harness (6def2d4), `LC_ALL=de_DE.UTF-8`: f5 step: budgets `4.00`/`7.17`, both builders made
+  model calls and were scored, report printed, 1.56 $, exit 0. `--model kein-modell --trials 2`: every run left out
+  without a model call, harness stopped after two base runs, 0 $, no report, exit 2.
+- Last `/code-review medium 32027af..HEAD`: no finding breaks the cost cap or the spec (every run that costs money is
+  charged). Applied only the wrong release comment on exit 2. Not applied: idle detection for runs that report a
+  cost or hang until the time limit, a stop note in `report.md`, counter refactoring, more tests.
