@@ -160,3 +160,6 @@ The `total_cost_usd` of every `result` line in a `/goal` session is the session 
   the idle stop names how many runs it skipped, `eval` without a subshell, no shadowed name in `errorOf`. Not applied:
   guarding `eval` against version names other than base/head (the plan only makes those two), one hand-written init
   line in a test.
+- Final state 57a0154: real f5 run under `LC_ALL=de_DE.UTF-8` (budgets `4.00`/`6.35`, both builders made model
+  calls and were scored, report printed, 2.05 $, exit 0); real `kein-modell` run (stopped after two base runs,
+  "1 runs skipped", 0 $, exit 2); `/security-review` on the final state: no findings.
