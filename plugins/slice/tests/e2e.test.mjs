@@ -166,6 +166,13 @@ test('f6 live-looking secrets are flagged without their value', t => {
   assert.doesNotMatch(r.out, /STRIPE_KEY|EMPTY|sk-ant-api03-abc/)
 })
 
+test('f6 a value with invalid UTF-8 bytes is not printed in a UTF-8 locale', t => {
+  const env = join(tmp(t), '.env')
+  writeFileSync(env, Buffer.concat([Buffer.from('KEY=AKIA'), Buffer.from([0xff]), Buffer.from('SECRETVALUE123\r\n')]))
+  const r = run('sh', [script('secrets-check.sh'), env], { env: { ...gitEnv, LC_ALL: 'C.UTF-8' } })
+  assert.equal(r.out, `secrets-check: ${env}: KEY looks like a live key\n`)
+})
+
 test('f6 a missing file is reported and exits 0', t => {
   const missing = join(tmp(t), 'nope.env')
   const r = run('sh', [script('secrets-check.sh'), missing])
