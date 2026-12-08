@@ -49,3 +49,6 @@ The `total_cost_usd` of every `result` line in a `/goal` session is the session 
 - `/code-review` kept as is: the f1 E2E test runs a real eval (about 0.07 $, 3 minutes, needs a logged-in Claude
   Code) inside `node --test`, so `testCommand` costs that much per run; the skill does not allow skipping the E2E
   test of a passing feature.
+- `/security-review`: no finding reached confidence 8. Applied the suggested hardening anyway: the harness runs in its
+  own `compare` job (`contents: read`, `persist-credentials: false`), the release job (`contents: write`) gets the
+  reports as a job output, so unsandboxed builders never share a job with a repo-write token.
