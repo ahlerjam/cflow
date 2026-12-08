@@ -448,6 +448,6 @@ test('evals f5 an error text with backslashes and tabs does not break the harnes
 exit 1
 `, {}, { modelCall: false })
   assert.equal(r.code, 2, r.out)
-  assert.match(r.out, /cli-base-1: claude made no model call \(bad path C:\\x\tend\\\), run left out/)
+  assert.ok(r.out.includes('cli-base-1: claude made no model call (bad path C:\\\\x\\tend\\\\), run left out'), r.out)
   assert.match(r.out, /no run was scored, no report, total cost \$0/)
 })

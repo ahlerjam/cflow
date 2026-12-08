@@ -113,14 +113,18 @@ while read -r f v ref t; do
   [ "$rc" = 0 ] || echo "$name: builder exited with $rc (124: time limit, 128+: killed), see $out/runs/$name.err" >&2
   # The log alone decides what the run cost and whether claude answered at all (see --charge in score.mjs), so a
   # failed scoring changes neither. Without a readable log the run costs its whole budget.
-  charge=$(node "$here/score.mjs" --charge "$out/runs/$name.jsonl" "$budget" "$rc") || charge="run $budget"
-  kind=${charge%% *} rest=${charge#* }
-  cost=${rest%% *} error=${rest#"$cost"} error=${error# }
+  if ! charge=$(node "$here/score.mjs" --charge "$out/runs/$name.jsonl" "$budget" "$rc"); then
+    echo "$name: builder log not readable, charged the whole budget" >&2
+    charge="run $budget"
+  fi
+  read -r kind cost error <<EOF
+$charge
+EOF
   # An idle run (no model call, no cost) twice in a row for one version means claude cannot work with it (a rejected
   # argument or plugin, an unknown model, no login), not a passing API error. Counted per version, since base and
   # head runs alternate.
   if [ "$kind" = idle ]; then
-    echo "$name: claude made no model call (${error:-no error result}), run left out, see $out/runs/$name.err" >&2
+    printf '%s: claude made no model call (%s), run left out, see %s\n' "$name" "${error:-no error result}" "$out/runs/$name.err" >&2
     skipped="${skipped:+$skipped, }$name (no model call)"
     left=$((left - 1))
     eval "idle_$v=\$((idle_$v + 1)); idle=\$idle_$v"

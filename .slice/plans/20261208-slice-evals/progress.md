@@ -182,3 +182,8 @@ The `total_cost_usd` of every `result` line in a `/goal` session is the session 
   (dash changed backslashes) and no jq can abort the loop; a missing or unreadable log makes the call fail and the
   run costs its whole budget. Test with backslashes and a tab in the error text. Not applied: parsing the log once
   instead of twice per run.
+- `/code-review medium d9e0d44..HEAD`; applied: the idle message goes through `printf '%s'` (dash's `echo` still
+  changed backslashes in the error text, and the new test had pinned the changed text; it now checks the exact
+  original), the charge line is split with one `read -r`, `--charge` prints the cost unrounded (rounding per run
+  would let the total drift below the real cost), and an unreadable log is named on stderr when the budget is
+  charged. Kept: a missing log costs the whole budget (cautious on purpose).
