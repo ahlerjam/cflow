@@ -246,7 +246,7 @@ Run these in your own checkout, with no run active.
 ### Local
 
 - Record a run recipe once: run Claude Code's `/verify` on a small change. Builders then start your app the recorded way instead of guessing. Your own sessions will also run that recipe before commits.
-- Put keys in `.env`, or list the files to copy in `.worktreeinclude` (`.gitignore` syntax, only gitignored files).
+- Put keys in `.env`, or list the files to copy in `.worktreeinclude` (`.gitignore` syntax, only gitignored files). A start warns once when a value there looks like a live production key (for example `sk_live_…` or `ghp_…`); use test keys for runs.
 - Override the builder model in `.claude/slice.json`: `"builderModel": "opus"` builds every plan on Opus, `"builderAdvisor": "off"` turns the advisor off for large plans.
 - If your app needs hosts beyond the package registries, or a tool that cannot run in the sandbox (such as `docker compose`), tell setup. It adds them to `allowedDomains` or `excludedCommands`; excluded commands run unsandboxed.
 - Install the language server plugin setup suggests for your language. Builders then see type errors after every edit.
@@ -263,6 +263,7 @@ Run these in your own checkout, with no run active.
 - A running cloud plan can be stopped from your terminal: "stop plan `<id>`". The cloud run beats a heartbeat every 2 minutes and sees the stop on the next one, then pushes its run branch. A cloud plan that is still queued, with no session holding it yet, is set to `halted` at once. You do not need to stop sessions in the browser.
 - slice refuses to start a plan that another session still runs. If a run shows no sign of life for 15 minutes ("no sign for 20 min (stale)"), "start plan `<id>`" takes it over and resumes on the run branch. A check-in does the same for a `running` plan whose live ref is stale, ended or missing, and sets a plan whose stop is older than 15 minutes to `halted`.
 - The cloud task is short: it clones slice, writes the marker and runs `cloud-run.sh`, which runs the nested run control at most 3 times (two retries) and reports `DONE` or `FAILED`.
+- Cloud builders may run background commands for up to 2 hours. A cloud run that ends with `FAILED: auto mode could not check an action` is not retried: read the log the line names, then "start plan `<id>`" again.
 - Stopping, messages, takeover and the shorter cloud task have not been tested in the cloud yet.
 
 ## When something goes wrong
@@ -277,6 +278,7 @@ Run these in your own checkout, with no run active.
 | Halted: "plugin slice not loaded" | The reason lists the plugin errors. Fix them, then "start plan `<id>`". |
 | Halted: "playwright MCP server not connected" | The browser server starts through `npx`; check `npx --version`, then "start plan `<id>`". |
 | Halted with a red gate | Read the failing output in the report, fix the cause or the `testCommand`, then "start plan `<id>`". |
+| Halted on a merge conflict in the gate | The builder already had one try. Resolve it in the run worktree (`git -C ~/.cache/slice/<repo>/run-<id> merge agent`), commit, then "start plan `<id>`". |
 | Halted after resumes without progress | Read `progress.md` in the plan folder; often the plan needs a clearer step. |
 | `partial` | The open features and their reasons are in the report; plan them again or answer their decisions. |
 | A decision `D<n>` | Answer with "plan decision D`<n>`: …". |

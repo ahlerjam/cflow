@@ -81,10 +81,12 @@ You never call the parts by name. In a set-up repo the SessionStart hook tells C
 | SessionStart hook | `hooks/hooks.json`, `scripts/session-context.sh` | Adds about 700 characters to each of your sessions in a set-up repo. Silent without the marker and in run sessions. |
 | Guard hook | `hooks/hooks.json`, `scripts/guard-features.mjs` | Keeps the plan's `features.json` unchanged except for `passes` in run sessions, see [Checks](#how-the-rules-reach-the-model). |
 | Run profiles | `profiles/run.json`, `profiles/cloud.json` | Settings for builder and acceptance, see [Run profiles](#run-profiles). |
-| MCP configs | `mcp/playwright.json`, `mcp/context7.json` | A headless Playwright server for features with screens, and Context7 for library docs. |
+| MCP configs | `mcp/playwright.json`, `mcp/context7.json` | A headless Playwright server for features with screens (pinned to `@playwright/mcp@0.0.86`), and Context7 for library docs. |
 | Cloud starter | `scripts/cloud-start.exp` | Drives `claude --cloud` through `expect` and prints the session link. |
 | Live ref | `scripts/live.sh` | A lock and mailbox per plan on origin (branch `slice/live-<id>`): claim, heartbeat, stop, messages, end, finding and ending the builder process, and the wait loop of non-interactive run control. See [Live ref, stop and messages](#live-ref-stop-and-messages). |
 | Cloud supervisor | `scripts/cloud-run.sh` | Runs inside a cloud session: fetches the agent branch, starts the nested run control detached, runs it at most 3 times and reports `DONE` or `FAILED`. |
+| Merge helper | `scripts/merge-agent.sh` | Merges the agent branch into the run branch for the gate: exit 0 clean, 3 on a conflict (paths on stdout, merge left in progress), 1 on other errors. |
+| Secrets check | `scripts/secrets-check.sh` | Names each variable in the copied files whose value looks like a live production key, never the value. |
 
 `/slice:setup`, `/slice:shape` and `/slice:run` exist as slash commands for the rare case that a sentence is routed the wrong way.
 
@@ -234,7 +236,8 @@ The builder only works inside the run worktree, and the agent branch moves only 
 
 - The readiness gate checks, before any cost: every step has a concrete action and an observable result; the app can be started (`startCommand`, a recorded recipe, the README, `Makefile` or package scripts, or a greenfield repo whose first feature builds the start); `npx` exists for `ui` features; `.claude/slice-run.json` exists (not in the cloud); `maxTurns` resolves; `testCommand` is set. Missing `## Access` names are only noted. On a gap it lists all of them, names `shape` or `setup`, and starts nothing.
 - A conflict while merging your default branch into the agent branch aborts that merge; the run goes on and records a decision.
-- Secrets: the run copies the untracked, gitignored files that `.worktreeinclude` lists, or `.env` when there is no such file, into the run worktree. Claude Code applies `.worktreeinclude` only to worktrees it creates itself. Copies are never committed or printed.
+- Secrets: the run copies the untracked, gitignored files that `.worktreeinclude` lists, or `.env` when there is no such file, into the run worktree. Claude Code applies `.worktreeinclude` only to worktrees it creates itself. Copies are never committed or printed. `secrets-check.sh` then warns once about each variable whose value starts like a live key (`sk-ant-api`, `sk_live_`, `rk_live_`, `ghp_`, `github_pat_`, `xoxb-`, `AKIA`); the run goes on.
+- A conflict while merging the agent branch into the run branch for the gate goes to the builder once, with the conflicting paths; then the gate runs again from its start. A second conflict is a red gate.
 - The builder command:
 
   ```
@@ -283,7 +286,7 @@ The upper loop runs once per feature. The finish steps are part of the goal, so 
 
 The builder reloads its rules after a resume or a compaction. Each feature's steps become tests in the repo's one E2E file, and each passing feature is committed as `slice: <fk> <title>`, so a resumed session continues where it stopped. It starts the app from the recorded recipe, reading `.claude/skills/verify/SKILL.md` as a file, and stops every server it started in the same turn: a running background command skips the `/goal` evaluation and keeps `claude -p` alive ([goal](https://code.claude.com/docs/en/goal#background-work-defers-evaluation), [headless](https://code.claude.com/docs/en/headless#background-tasks-at-exit)). Screens run as Playwright code through the headless server's run-code tool, since Chromium cannot start in the sandbox. Before its first call into any library API in a run, the builder looks up the current docs in Context7; run sessions have no web access. With a language server running, it fixes diagnostics after each edit.
 
-The finish steps work on the diff from the parent of the `slice: plan <id>` commit. `/security-review` is added when the diff touches sign-in, secrets, network input or user input; without a remote a subagent reviews instead. Only findings that affect correctness against the spec or the quality bar get fixed ([best practices](https://code.claude.com/docs/en/best-practices)). An ADR is written only for a decision that is costly to reverse and had real alternatives; no other documentation files.
+The finish steps work on the diff from the parent of the `slice: plan <id>` commit. `/security-review` is added when the diff touches sign-in, secrets, network input or user input; without a remote, or when the run may not answer its question before it runs (Claude Code 2.1.323+), a subagent reviews instead. Of the `/code-review` ratings Important, Pre-existing and Nit (2.1.328+), only Important findings that affect correctness against the spec or the quality bar get fixed ([best practices](https://code.claude.com/docs/en/best-practices)). An ADR is written only for a decision that is costly to reverse and had real alternatives; no other documentation files.
 
 ### Decisions and reports
 
@@ -373,7 +376,7 @@ Your session hands the plan over through GitHub and is then free; progress comes
 - The task in `<out>/<id>-cloud-task.txt` carries the marker (usually not committed) and the cflow ref: `cloudPluginRef`, else `slice--v<version>`.
 - `scripts/cloud-start.exp` answers the folder trust prompt and waits for a `claude.ai/code/...` link. Without `expect` or a link, the chat shows `claude --cloud "$(cat <task file>)" --permission-mode auto` to paste in your terminal; the state stays `queued` and `<out>/<id>-cloud-start.log` has the output.
 - The launcher task is short: clone cflow, write the marker, `cloud-run.sh start`, then `cloud-run.sh wait` in a loop until `DONE` or `FAILED`. It is told to create no routines or cron jobs and to kill nothing.
-- `cloud-run.sh start` fetches the agent branch by explicit refspec (a cloud clone holds only the session's branch), unshallows the clone and checks that the plan is on origin; it says the branch is missing only when `git ls-remote` finds nothing. The supervisor then runs the nested run control detached from the launcher, at most 3 times (two retries), 30 s apart. The result is `DONE: plan <id> <state>` for `done`, `partial` or `halted`, and `FAILED` when the plan is still unfinished after the third run. A dead supervisor is restarted by `wait`, up to 3 times.
+- `cloud-run.sh start` fetches the agent branch by explicit refspec (a cloud clone holds only the session's branch), unshallows the clone and checks that the plan is on origin; it says the branch is missing only when `git ls-remote` finds nothing. The supervisor then runs the nested run control detached from the launcher, at most 3 times (two retries), 30 s apart. A run whose last result line is an error about auto mode (Claude Code 2.1.337+ ends `claude -p` that way when auto mode could not check an action) is not retried and ends as `FAILED: auto mode could not check an action`. The result is `DONE: plan <id> <state>` for `done`, `partial` or `halted`, and `FAILED` when the plan is still unfinished after the third run. A dead supervisor is restarted by `wait`, up to 3 times.
 - `claude --cloud` needs an interactive terminal, hence `expect`. The docs describe no supported way to start a cloud session from inside a running session ([Claude Code on the web](https://code.claude.com/docs/en/claude-code-on-the-web)).
 - Your `.env` is not in the cloud clone; set secrets as environment variables of the cloud environment ([set environment variables](https://code.claude.com/docs/en/cloud-environments#set-environment-variables)). Anyone who uses that environment can read them.
 - A foreground command waits 2 minutes by default and at most 10, then moves to the background and is stopped 30 minutes later ([time limits](https://code.claude.com/docs/en/cloud-environments#time-limits)). The launcher's `wait` calls and the nested run control's `watch` calls each end after 540 seconds, inside the 10 minute call timeout, and are repeated; the nested run control itself runs detached under the supervisor and the builder gets an explicit 2 hour background timeout.
@@ -455,7 +458,8 @@ The reason is stored in `state.json` and in the report; the skills define no fix
 | Any other error, or a failed resume | `halted` or `partial` | no | Read the tail of `~/.cache/slice/<repo>/<id>-worker.err`. |
 | Acceptance failed twice | `halted` or `partial` | no | Read the FAIL lines in the report. |
 | Red gate | `halted` | no | Fix the failing test or `testCommand`, then start again. |
-| Merge conflict, red gate after merging origin, or a third rejected push | `halted` | no | Resolve the conflict on the agent branch, then start again. |
+| Merge conflict the builder could not resolve in its one attempt, merge conflict or red gate after merging origin, or a third rejected push | `halted` | no | Resolve the conflict on the agent branch, then start again. |
+| Cloud: auto mode could not check an action (`FAILED: auto mode could not check an action`, Claude Code 2.1.337+) | unchanged, not retried | no | Read the orchestrator log named in the line, then "start plan `<id>`". |
 | Spend reaches `budgetUsd` (test runs only) | `halted` or `partial` | no | Raise or remove the budget. |
 | Stopped by you | `halted` | no | "start plan `<id>`" resumes. |
 
@@ -473,7 +477,9 @@ The reason is stored in `state.json` and in the report; the skills define no fix
 | Wait loop of a non-interactive run control | `live.sh watch ... 540` per call, 10 minute call timeout; in the cloud each beat pushes the run branch |
 | Cloud launcher wait loop | `cloud-run.sh wait` (540 s) per call, 10 minute call timeout |
 | Live ref | beat every 2 minutes (builder checked every 20 s), stale after 15 minutes (`SLICE_STALE_S`), stop and messages arrive within about 2 minutes |
-| Cloud supervisor | at most 3 nested run control runs (two retries) 30 s apart, at most 3 supervisor restarts by `wait` |
+| Cloud supervisor | at most 3 nested run control runs (two retries) 30 s apart, none after auto mode could not check an action, at most 3 supervisor restarts by `wait` |
+| Cloud builder background commands | up to 2 hours (`BASH_DEFAULT_BACKGROUND_TIMEOUT_MS=7200000` in `profiles/cloud.json`) |
+| Gate merge conflict | one builder attempt, then the gate again; a second conflict is a red gate |
 | Live ref, origin access | git calls give up after 30 s of stalled transfer; a claim goes on without the lock after 3 failed tries, 5 s apart |
 | Push after a rejection | at most 3 tries, never with force |
 | Agent branch push before a cloud start | up to 4 retries, 20 s apart, then checked with `git ls-remote` |
@@ -499,7 +505,7 @@ The reason is stored in `state.json` and in the report; the skills define no fix
 
 ### Run profiles
 
-`profiles/run.json` is the base of `.claude/slice-run.json`. `profiles/cloud.json` has the same permissions and environment, without the sandbox and without `worktree.bgIsolation`, and is used as it is.
+`profiles/run.json` is the base of `.claude/slice-run.json`. `profiles/cloud.json` has the same permissions and environment, without the sandbox and without `worktree.bgIsolation`, and is used as it is. Only `cloud.json` sets `BASH_DEFAULT_BACKGROUND_TIMEOUT_MS=7200000` (Claude Code 2.1.336+), so cloud builders may run background commands for up to 2 hours.
 
 | Setting | Value | Why |
 | :- | :- | :- |

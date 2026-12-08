@@ -57,9 +57,11 @@ When all features pass, work on the diff from the base commit, the parent of the
 1. Claude Code's `/simplify`, then rerun the E2E tests.
 2. `/code-review medium <base>..HEAD`, then check the same diff against `<plan>/spec.md` and each feature's steps: is
    anything the spec asks for missing? Add `/security-review` when the diff touches authentication, secrets, network
-   input or anything users submit (it needs a remote; without one, have a subagent review `git diff <base>` for
-   security instead). Fix findings that affect correctness against the spec or the quality bar. Skip style remarks
-   and speculative cases: fixing every finding adds needless abstraction.
+   input or anything users submit. It needs a remote and asks before it runs (Claude Code 2.1.323+); without a remote,
+   or when the run's permissions do not allow it, have a subagent review `git diff <base>` for security instead.
+   `/code-review` rates findings Important, Pre-existing or Nit: fix the Important ones that affect correctness
+   against the spec or the quality bar, and security findings of that weight. Skip Pre-existing, Nit and speculative
+   cases: fixing every finding adds needless abstraction.
 3. Run the whole E2E file once more and show the output. For screens, look at each view with the Playwright browser
    tools at 360 and 1280 px, take a screenshot each and judge it against the `taste` skill and the `## Quality bar`;
    fix what fails and rerun the tests.
