@@ -82,20 +82,22 @@ while read -r f v ref t; do
   git -C "$work" add -A
   git -C "$work" commit -qm "slice: plan $id"
 
-  mcp=''
-  grep -q '"ui": true' "$work/.slice/plans/$id/features.json" && mcp="--mcp-config $plugin/mcp/playwright.json"
+  set --
+  grep -q '"ui": true' "$work/.slice/plans/$id/features.json" && set -- --mcp-config "$plugin/mcp/playwright.json"
   # Same text as <GOAL> in skills/run/SKILL.md step 5; the e2e test keeps them equal.
   goal="/goal Done means: every feature in .slice/plans/$id/features.json has passes true, and the finish steps of the slice skill ran: /simplify, /code-review on the plan's diff (and /security-review when the slice skill requires it), a full E2E run with its output shown after the last code change, and for screens a screenshot of each view at 360 and 1280 px. Follow the slice skill. Never change anything in .slice/plans/$id/features.json except passes. You have at most 100 turns."
   start=$(date +%s)
-  # shellcheck disable=SC2086
-  (cd "$work" && SLICE_RUN=1 SLICE_PLAN=$id CLAUDE_CODE_DISABLE_ADVISOR_TOOL=1 claude -p "$goal" \
+  # A hanging builder must not eat the release job's time limit: 45 minutes per run.
+  (cd "$work" && SLICE_RUN=1 SLICE_PLAN=$id CLAUDE_CODE_DISABLE_ADVISOR_TOOL=1 timeout 2700 claude -p "$goal" \
     --output-format stream-json --verbose --model "$model" --max-turns 100 --max-budget-usd "$budget" \
     --permission-mode dontAsk --permission-prompts none --settings .claude/slice-run.json \
-    --plugin-dir "$plugin" $mcp > "$out/runs/$name.jsonl" 2> "$out/runs/$name.err" < /dev/null) ||
+    --plugin-dir "$plugin" "$@" > "$out/runs/$name.jsonl" 2> "$out/runs/$name.err" < /dev/null) ||
     echo "$name: builder exited with an error, see $out/runs/$name.err" >&2
   node "$here/score.mjs" "$here/fixtures/$f" "$work" "$out/runs/$name.jsonl" "$v" "$ref" "$t" \
     $(($(date +%s) - start)) "$profile" > "$out/results/$name.json"
-  spent=$(jq -r .costUsd "$out/results/$name.json" | awk -v s="$spent" '{ printf "%.2f", s + $1 }')
+  # A builder that died without a result line reports no cost; count its whole budget so the cap still holds.
+  spent=$(jq -r --arg b "$budget" 'if .error == "no result line" then $b else .costUsd end' "$out/results/$name.json" |
+    awk -v s="$spent" '{ printf "%.2f", s + $1 }')
   echo "$name: done, results $out/results/$name.json, total \$$spent" >&2
   left=$((left - 1))
 done <<EOF

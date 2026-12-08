@@ -39,3 +39,13 @@ The `total_cost_usd` of every `result` line in a `/goal` session is the session 
 
 ## Suggestions
 - Grow the eval suite to 20–50 cases from later slice failures (decided, not part of this plan).
+
+## Review
+- Finish steps ran on `ea6c6b8..HEAD` (this plan's commits). The skill's base, the parent of the plan commit
+  (81c3638), also holds the already reviewed stand-sicherheit work.
+- `/simplify` skipped: shared scaffold scripts (the eval runner gives each case only its own folder), parallel harness
+  runs (fixed ports in the API fixture, budget per run), skipping evals for unchanged plugins (the spec says every
+  PR), merging stdout and stderr in JS (`exec 2>&1` keeps their order, which the checks need).
+- `/code-review` kept as is: the f1 E2E test runs a real eval (about 0.07 $, 3 minutes, needs a logged-in Claude
+  Code) inside `node --test`, so `testCommand` costs that much per run; the skill does not allow skipping the E2E
+  test of a passing feature.

@@ -43,7 +43,8 @@ jobs:
             if [ -f "$harness" ] && [ -n "$prev" ] && [ -n "$ANTHROPIC_API_KEY" ]; then
               out="$RUNNER_TEMP/harness-$name"
               # Exit 2 (cost cap hit) still writes a partial report; any other failure must not block the release.
-              sh "$harness" --base "$prev" --head HEAD --max-cost-usd 100 --out "$out" ||
+              # The builders run unsandboxed with Bash; they get no token that can write to the repo.
+              env -u GH_TOKEN sh "$harness" --base "$prev" --head HEAD --max-cost-usd 100 --out "$out" ||
                 echo "::warning::$name harness comparison exited with $?"
               [ -f "$out/report.md" ] && report="$out/report.md"
             fi

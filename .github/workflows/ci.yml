@@ -58,8 +58,7 @@ jobs:
 
       - name: Skill evals
         if: github.event_name == 'pull_request'
-        # Scores are model-dependent; they are reported, not a merge gate. Exit 2 means the cost cap was hit.
-        continue-on-error: true
+        # Scores are model-dependent; they go to the job summary, not into a merge gate.
         env:
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
         run: |
@@ -69,7 +68,16 @@ jobs:
           fi
           for dir in plugins/*/; do
             [ -d "$dir/evals" ] || continue
+            name=$(basename "$dir")
+            json="$RUNNER_TEMP/$name-eval.json"
+            # Exit 1: some cases scored below 1; exit 2: the cost cap was hit and the results are partial.
             claude plugin eval "$dir" --trust-plugin --scaffold --concurrency 4 \
               --model claude-sonnet-5-5 --judge-model claude-haiku-5-5 --max-cost-usd 20 \
-              --no-publish --report "$RUNNER_TEMP/$(basename "$dir")-eval.html"
+              --no-publish --json "$json" || echo "::warning::$name skill evals exited with $?"
+            if [ -f "$json" ]; then
+              jq -r --arg n "$name" '"### \($n) skill evals\n\n\(.aggregates.casesPassed)/\(.aggregates.casesTotal) cases passed, score \(.aggregates.overallScore), \(.costUsd) $\(if .partial then " (partial: cost cap)" else "" end)\n\n| Case | Score |\n|---|--:|\n" + ([.cases[] | "| \(.name) | \(.aggregates.score) |"] | join("\n"))' "$json" >> "$GITHUB_STEP_SUMMARY"
+            else
+              echo "::error::$name skill evals wrote no result"
+              exit 1
+            fi
           done
