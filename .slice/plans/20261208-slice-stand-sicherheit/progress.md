@@ -9,6 +9,12 @@
   Options: A (recommended) update Claude Code in the dev-desktop image to >= 2.1.323 (npm has 2.1.337), then
   rerun f1 with `engines: {"claude-code": ">=<that version>"}` and the README line | B set `>=2.1.311` now and drop
   `--strict` from `testCommand` | C drop f1
+- f4: Should the auto-mode check also look at the builder's and the acceptance's result lines, since the nested run control and both of them run with `--permission-mode dontAsk` and only the top cloud session runs in auto mode?
+  Interim: as the spec decided, `cloud-run.sh` reads the last result line of the nested run control in its log
+  (`/tmp/slice-<id>-orch.jsonl`). The `/code-review` noted that an auto-mode stop of the builder lands in
+  `<id>-worker.jsonl`, which the run control treats as "any other error" (halt), so the new `FAILED` line may rarely fire.
+  Options: A (recommended) keep it and add a halt reason "auto mode could not check an action" in step 6 of the run
+  skill when the worker's result line says so | B keep as built | C drop the check
 
 ## Notes
 - f2: pinned `@playwright/mcp@0.0.86`, the newest version `npm view @playwright/mcp version` printed on 08.12.2026.

@@ -298,11 +298,12 @@ of the agent branch, by `<live> end <agent> <id> <owner> <state>`.
    fast-forward is possible, `git -C <agent> merge --no-edit origin/<agentBranch>`; parallel cloud runs push there).
    Then merge the current agent branch:
    `sh "${SLICE_PLUGIN_DIR:-${CLAUDE_PLUGIN_ROOT}}/scripts/merge-agent.sh" <run> <agentBranch>`. Exit 0: go on.
-   Exit 1: a red gate. Exit 3 (a conflict; its stdout lists the paths, the merge stays in progress): resume the
-   builder once, as in step 6, with the prompt `<GOAL> Merging <agentBranch> into the run branch conflicts in: <paths>. Resolve the merge in progress keeping the intent of both sides, rerun the E2E tests and commit the merge.`,
-   wait as in step 5, then run this gate again from its start, `testCommand` included. A second exit 3, or a merge
-   still in progress after that attempt: `git -C <run> merge --abort`, a red gate. The builder wrote the tests the gate
-   runs, so check them first; each of these is a red gate:
+   Exit 3 (a conflict; its stdout lists the paths, the merge stays in progress), the first time in this flow: resume
+   the builder once, as in step 6, with the prompt `<GOAL> Merging <agentBranch> into the run branch conflicts in: <paths>. Resolve the merge in progress keeping the intent of both sides, rerun the E2E tests and commit the merge.`
+   (`<paths>` space-separated, each `'` written as `'\''`, since the prompt is single-quoted), wait as in step 5,
+   then run this gate again from its start, `testCommand` included. Exit 1, or exit 3 after that attempt: a red gate;
+   first `git -C <run> merge --abort` when `git -C <run> rev-parse -q --verify MERGE_HEAD` finds a merge in progress.
+   The builder wrote the tests the gate runs, so check them first; each of these is a red gate:
    - `node "${SLICE_PLUGIN_DIR:-${CLAUDE_PLUGIN_ROOT}}/scripts/guard-features.mjs" gate <run> <id>` prints anything
      but `ok` (features.json changed beyond `passes`, or it cannot be compared).
    - In `git diff <base>..HEAD` (`<base>` as in the slice skill: the parent of the `slice: plan <id>` commit), a
