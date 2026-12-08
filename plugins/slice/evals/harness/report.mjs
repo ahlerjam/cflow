@@ -11,7 +11,7 @@ if (!dir) {
 }
 
 if (!statSync(dir, { throwIfNoEntry: false })?.isDirectory()) {
-  console.error(`report.mjs: no such folder: ${dir}`)
+  console.error(`report.mjs: not a folder: ${dir}`)
   process.exit(1)
 }
 

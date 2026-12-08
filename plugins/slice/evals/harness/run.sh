@@ -30,8 +30,7 @@ done
 [ -n "$base" ] && [ -n "$head" ] || usage
 case $trials in '' | *[!0-9]* | 0) usage ;; esac
 case $minutes in '' | *[!0-9]*) usage ;; esac
-# Below 0.50 $ no run can start (see the budget check in the loop).
-calc -v c="$cap" 'BEGIN { exit !(c ~ /^[0-9]+(\.[0-9]+)?$/ && c >= 0.5) }' || usage
+calc -v c="$cap" 'BEGIN { exit !(c ~ /^[0-9]+(\.[0-9]+)?$/) }' || usage
 for f in $fixtures; do [ -d "$here/fixtures/$f" ] || { echo "run.sh: no fixture $f" >&2; exit 1; }; done
 for ref in "$base" "$head"; do
   git -C "$repo" rev-parse -q --verify "$ref^{commit}" >/dev/null || { echo "run.sh: unknown ref $ref" >&2; exit 1; }
@@ -43,6 +42,11 @@ plan=$(for f in $fixtures; do
   seq "$trials" | while read -r t; do echo "$f base $base $t"; echo "$f head $head $t"; done
 done)
 total=$(echo "$plan" | wc -l)
+# Below 0.50 $ per planned run the first run could not start (see the budget check in the loop).
+if ! calc -v c="$cap" -v n="$total" 'BEGIN { exit !(c / n >= 0.5) }'; then
+  echo "run.sh: --max-cost-usd $cap is too low for $total runs, at least 0.50 \$ per run" >&2
+  exit 1
+fi
 
 if [ "$dry" = 1 ]; then
   echo "$plan" | while read -r f v ref t; do echo "$f $v ($ref) trial $t: $out/runs/$f-$v-$t"; done
@@ -112,8 +116,16 @@ while read -r f v ref t; do
   cost=$budget
   if node "$here/score.mjs" "$here/fixtures/$f" "$work" "$out/runs/$name.jsonl" "$v" "$ref" "$t" \
     $(($(date +%s) - start)) "$profile" > "$out/results/$name.json"; then
+    # Without claude's init line and not stopped from outside, claude refused to start (a rejected argument, no
+    # login): no model call, and every further run would fail the same way.
+    if [ "$rc" != 124 ] && [ "$rc" -lt 128 ] && jq -e '.started == false' "$out/results/$name.json" >/dev/null; then
+      echo "$name: claude did not start, see $out/runs/$name.err; harness stopped" >&2
+      rm -f "$out/results/$name.json"
+      halted=1
+      break
+    fi
     cost=$(jq -r --argjson b "$budget" --argjson rc "$rc" \
-      'if .started == false then 0 elif (.endedWithResult | not) or $rc == 124 or $rc >= 128 then [$b, .costUsd] | max else .costUsd end' \
+      'if (.endedWithResult | not) or $rc == 124 or $rc >= 128 then [$b, .costUsd] | max else .costUsd end' \
       "$out/results/$name.json") || cost=$budget
     echo "$name: scored, results $out/results/$name.json" >&2
   else

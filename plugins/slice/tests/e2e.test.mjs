@@ -324,7 +324,7 @@ echo '{"type":"result","subtype":"success","is_error":false,"total_cost_usd":0.5
 })
 
 test('evals f3 a cost cap that is not a positive number prints the usage line', () => {
-  for (const cap of ['x', '0', '-1', '1.2.3']) {
+  for (const cap of ['x', '-1', '1.2.3', '']) {
     const r = run('sh', [harness('run.sh'), '--dry-run', '--base', 'HEAD', '--head', 'HEAD', '--max-cost-usd', cap])
     assert.equal(r.code, 1, cap)
     assert.match(r.out, /^usage: run\.sh /, cap)
@@ -335,20 +335,32 @@ test('evals f4 the report names a missing results folder', t => {
   const missing = join(tmp(t), 'nope')
   const r = run('node', [harness('report.mjs'), missing])
   assert.equal(r.code, 1)
-  assert.equal(r.out, `report.mjs: no such folder: ${missing}\n`)
+  assert.equal(r.out, `report.mjs: not a folder: ${missing}\n`)
 })
 
-test('evals f5 a builder that never starts is charged nothing', t => {
-  const { r } = harnessWithFakeClaude(t, () => `echo "error: option '--max-budget-usd <amount>' argument '4,00' is invalid" >&2
+test('evals f5 a builder that never starts stops the harness without charge or report', t => {
+  const { out, r } = harnessWithFakeClaude(t, () => `echo "error: option '--max-budget-usd <amount>' argument '4,00' is invalid" >&2
 exit 1
 `, {}, { started: false })
-  assert.match(r.out, /total cost \$0\.00/)
+  assert.equal(r.code, 2, r.out)
+  assert.match(r.out, /cli-base-1: claude did not start, see \S+cli-base-1\.err; harness stopped/)
+  assert.match(r.out, /no run was scored, no report, total cost \$0/)
+  assert.doesNotMatch(r.out, /cli-head-1/)
+  assert.ok(!existsSync(join(out, 'report.md')))
 })
 
-test('evals f3 a cost cap below 0.50 $ prints the usage line', () => {
-  const r = run('sh', [harness('run.sh'), '--dry-run', '--base', 'HEAD', '--head', 'HEAD', '--max-cost-usd', '0.3'])
+test('evals f5 a builder killed before its init line is still charged its budget', t => {
+  const { r } = harnessWithFakeClaude(t, () => 'exit 124\n', {}, { started: false })
+  assert.equal(r.code, 0, r.out)
+  assert.match(r.out, /total cost \$8\.00/)
+})
+
+test('evals f3 a cost cap below 0.50 $ per planned run is refused', () => {
+  const r = run('sh', [harness('run.sh'), '--dry-run', '--base', 'HEAD', '--head', 'HEAD', '--max-cost-usd', '5'])
   assert.equal(r.code, 1)
-  assert.match(r.out, /^usage: run\.sh /)
+  assert.equal(r.out, 'run.sh: --max-cost-usd 5 is too low for 18 runs, at least 0.50 $ per run\n')
+  const ok = run('sh', [harness('run.sh'), '--dry-run', '--base', 'HEAD', '--head', 'HEAD', '--max-cost-usd', '9'])
+  assert.equal(ok.code, 0, ok.out)
 })
 
 test('evals f4 the report names a results path that is a file', t => {
@@ -356,5 +368,5 @@ test('evals f4 the report names a results path that is a file', t => {
   writeFileSync(file, '{}')
   const r = run('node', [harness('report.mjs'), file])
   assert.equal(r.code, 1)
-  assert.equal(r.out, `report.mjs: no such folder: ${file}\n`)
+  assert.equal(r.out, `report.mjs: not a folder: ${file}\n`)
 })

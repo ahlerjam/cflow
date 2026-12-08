@@ -123,3 +123,8 @@ The `total_cost_usd` of every `result` line in a `/goal` session is the session 
   where `de_DE.UTF-8` is not generated (it is here; CI does not run these tests), cent rounding of per-run budgets,
   `.5`/`5.` cap spellings. `/security-review` not needed for this diff: no sign-in, secrets, network input or user
   submissions, only locale, CLI argument checks and error messages.
+- `/code-review medium 6050d57..HEAD`; applied: a builder that never started (no init line, not stopped from
+  outside) stops the harness at once with exit 2, no charge and no 0 % row in a report, since every further run
+  would fail the same way; a builder killed before its init line is still charged its budget; the cap is checked
+  against the planned runs (at least 0.50 $ each, also in `--dry-run`); `report.mjs` says "not a folder". Not applied:
+  EACCES/ELOOP on the report path, `null` lines in the builder log, cent rounding.
