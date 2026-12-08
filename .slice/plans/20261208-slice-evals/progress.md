@@ -75,3 +75,10 @@ The `total_cost_usd` of every `result` line in a `/goal` session is the session 
   allows brackets in the message, `run.sh` stops early without `timeout`, release builders do not get the paths of
   the step's `GITHUB_*` files. Kept: child processes of a builder stopped by the time limit are not killed (the
   checks use a port of their own), the two release jobs repeat the skip rule.
+- Third `/code-review medium 69ba509..HEAD`; applied: base and head runs alternate per trial so a capped run stays
+  comparable, `timeout -k 60`, a halt before the first finished run exits 2 without a report, the CI summary is
+  written only when jq succeeds, a test for the budget charged on a time limit. Kept: a last run that starts close to
+  the deadline counts as a trial (it is listed under errors), the 300 minutes apply per plugin (only slice has a
+  harness), `RUNNER_TEMP` stays visible to builders (no untrusted input reaches them; see the security review), a
+  missing eval result is a warning (the second review asked for that), scoring time is outside `--max-minutes`
+  (60 minutes of margin to the job limit). Review ends here: the remaining remarks are speculative or style.

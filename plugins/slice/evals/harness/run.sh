@@ -32,12 +32,9 @@ for ref in "$base" "$head"; do
 done
 out=${out:-${TMPDIR:-/tmp}/slice-harness-$(date +%Y%m%d-%H%M%S)}
 
-# One line per run: fixture, version, ref, trial.
+# One line per run: fixture, version, ref, trial. Base and head alternate, so a run stopped by a cap stays comparable.
 plan=$(for f in $fixtures; do
-  for v in base head; do
-    if [ "$v" = base ]; then ref=$base; else ref=$head; fi
-    seq "$trials" | while read -r t; do echo "$f $v $ref $t"; done
-  done
+  seq "$trials" | while read -r t; do echo "$f base $base $t"; echo "$f head $head $t"; done
 done)
 total=$(echo "$plan" | wc -l)
 
@@ -99,7 +96,7 @@ while read -r f v ref t; do
   goal="/goal Done means: every feature in .slice/plans/$id/features.json has passes true, and the finish steps of the slice skill ran: /simplify, /code-review on the plan's diff (and /security-review when the slice skill requires it), a full E2E run with its output shown after the last code change, and for screens a screenshot of each view at 360 and 1280 px. Follow the slice skill. Never change anything in .slice/plans/$id/features.json except passes. You have at most 100 turns."
   start=$(date +%s)
   rc=0
-  (cd "$work" && SLICE_RUN=1 SLICE_PLAN=$id CLAUDE_CODE_DISABLE_ADVISOR_TOOL=1 timeout "$limit" claude -p "$goal" \
+  (cd "$work" && SLICE_RUN=1 SLICE_PLAN=$id CLAUDE_CODE_DISABLE_ADVISOR_TOOL=1 timeout -k 60 "$limit" claude -p "$goal" \
     --output-format stream-json --verbose --model "$model" --max-turns 100 --max-budget-usd "$budget" \
     --permission-mode dontAsk --permission-prompts none --settings .claude/slice-run.json \
     --plugin-dir "$plugin" "$@" > "$out/runs/$name.jsonl" 2> "$out/runs/$name.err" < /dev/null) || rc=$?
@@ -117,6 +114,10 @@ done <<EOF
 $plan
 EOF
 
+if [ "$left" = "$total" ]; then
+  echo "run.sh: no run finished, no report" >&2
+  exit 2
+fi
 node "$here/report.mjs" "$out/results" > "$out/report.md"
 cat "$out/report.md"
 echo "report: $out/report.md, total cost \$$spent" >&2
