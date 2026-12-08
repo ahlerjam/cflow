@@ -1,0 +1,64 @@
+// Turns the result files of run.sh into a Markdown comparison of the base and head slice versions.
+import { readFileSync, readdirSync } from 'node:fs'
+import { join } from 'node:path'
+
+const NOISE_PP = 3
+
+const dir = process.argv[2]
+if (!dir) {
+  console.error('usage: report.mjs <results-dir>')
+  process.exit(1)
+}
+
+const results = readdirSync(dir).filter(f => f.endsWith('.json')).sort()
+  .map(f => JSON.parse(readFileSync(join(dir, f), 'utf8')))
+if (results.length === 0) {
+  console.error(`report.mjs: no result files in ${dir}`)
+  process.exit(1)
+}
+
+const mean = xs => xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : NaN
+const pct = s => s.total ? 100 * s.passed / s.total : 0
+const refOf = v => results.find(r => r.version === v)?.ref ?? '-'
+const trialsOf = v => new Set(results.filter(r => r.version === v).map(r => r.trial)).size
+
+function stats (fixture, version) {
+  const rs = results.filter(r => r.fixture === fixture && r.version === version)
+  return {
+    e2e: mean(rs.map(r => pct(r.e2e))),
+    hidden: mean(rs.map(r => pct(r.hidden))),
+    cost: mean(rs.map(r => r.costUsd)),
+    minutes: mean(rs.map(r => r.minutes)),
+    questions: mean(rs.map(r => r.questions)),
+    lines: mean(rs.map(r => r.changedLines))
+  }
+}
+
+const show = (n, digits = 0) => Number.isNaN(n) ? '-' : n.toFixed(digits)
+const pp = (a, b) => {
+  if (Number.isNaN(a) || Number.isNaN(b)) return '-'
+  const d = b - a
+  return `${d >= 0 ? '+' : ''}${d.toFixed(1)}${Math.abs(d) < NOISE_PP ? ' (noise)' : ''}`
+}
+
+const lines = [
+  `# slice harness: base ${refOf('base')} vs head ${refOf('head')}`,
+  '',
+  `${trialsOf('base')} trial(s) for base, ${trialsOf('head')} for head; scores in %, other columns are means per run.`,
+  '',
+  '| Fixture | E2E steps passed base | head | Δ pp | Hidden requirements met base | head | Δ pp | Cost $ base | head | Minutes base | head | Questions base | head | Changed lines base | head |',
+  '|---|--:|--:|--:|--:|--:|--:|--:|--:|--:|--:|--:|--:|--:|--:|'
+]
+for (const fixture of [...new Set(results.map(r => r.fixture))]) {
+  const b = stats(fixture, 'base')
+  const h = stats(fixture, 'head')
+  lines.push(`| ${fixture} | ${show(b.e2e)} | ${show(h.e2e)} | ${pp(b.e2e, h.e2e)} | ${show(b.hidden)} | ${show(h.hidden)} | ` +
+    `${pp(b.hidden, h.hidden)} | ${show(b.cost, 2)} | ${show(h.cost, 2)} | ${show(b.minutes, 1)} | ${show(h.minutes, 1)} | ` +
+    `${show(b.questions, 1)} | ${show(h.questions, 1)} | ${show(b.lines)} | ${show(h.lines)} |`)
+}
+const failed = results.filter(r => r.error)
+lines.push('', `Differences under ${NOISE_PP} percentage points are noise (infrastructure alone moves scores by about 6 points).`)
+if (failed.length) {
+  lines.push('', `Runs that ended in an error: ${failed.map(r => `${r.fixture}-${r.version}-${r.trial} (${r.error})`).join(', ')}.`)
+}
+console.log(lines.join('\n'))

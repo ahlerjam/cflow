@@ -1,0 +1,1 @@
+{"fixture": "cli", "version": "base", "ref": "slice--v0.13.1", "trial": 2, "e2e": {"passed": 1, "total": 2}, "hidden": {"passed": 2, "total": 4}, "costUsd": 1.40, "minutes": 7.0, "questions": 0, "changedLines": 90}
