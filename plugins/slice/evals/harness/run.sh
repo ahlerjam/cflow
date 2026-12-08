@@ -100,14 +100,20 @@ while read -r f v ref t; do
     --output-format stream-json --verbose --model "$model" --max-turns 100 --max-budget-usd "$budget" \
     --permission-mode dontAsk --permission-prompts none --settings .claude/slice-run.json \
     --plugin-dir "$plugin" "$@" > "$out/runs/$name.jsonl" 2> "$out/runs/$name.err" < /dev/null) || rc=$?
-  [ "$rc" = 0 ] || echo "$name: builder exited with $rc (124: time limit), see $out/runs/$name.err" >&2
-  node "$here/score.mjs" "$here/fixtures/$f" "$work" "$out/runs/$name.jsonl" "$v" "$ref" "$t" \
-    $(($(date +%s) - start)) "$profile" > "$out/results/$name.json"
-  # A builder that did not end normally (time limit, kill, crash) may have spent more than its last result line says;
-  # count its whole budget so the cap still holds.
-  spent=$(jq -r --arg b "$budget" --argjson rc "$rc" 'if .error == "no result line" or $rc != 0 then $b else .costUsd end' \
-    "$out/results/$name.json" |
-    awk -v s="$spent" '{ printf "%.2f", s + $1 }')
+  [ "$rc" = 0 ] || echo "$name: builder exited with $rc (124: time limit, 128+: killed), see $out/runs/$name.err" >&2
+  # A builder stopped from outside (time limit, signal) or without a result line may have spent more than it reports;
+  # count at least its whole budget so the cap still holds. Exit 1 with a result line (max turns, budget) is exact.
+  cost=$budget
+  if node "$here/score.mjs" "$here/fixtures/$f" "$work" "$out/runs/$name.jsonl" "$v" "$ref" "$t" \
+    $(($(date +%s) - start)) "$profile" > "$out/results/$name.json"; then
+    cost=$(jq -r --argjson b "$budget" --argjson rc "$rc" \
+      'if .error == "no result line" or $rc == 124 or $rc >= 128 then [$b, .costUsd] | max else .costUsd end' \
+      "$out/results/$name.json") || cost=$budget
+  else
+    echo "$name: scoring failed, run left out of the report" >&2
+    rm -f "$out/results/$name.json"
+  fi
+  spent=$(awk -v s="$spent" -v c="$cost" 'BEGIN { printf "%.2f", s + c }')
   echo "$name: done, results $out/results/$name.json, total \$$spent" >&2
   left=$((left - 1))
 done <<EOF

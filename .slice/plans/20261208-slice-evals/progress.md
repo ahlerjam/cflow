@@ -90,3 +90,8 @@ The `total_cost_usd` of every `result` line in a `/goal` session is the session 
 - Fifth `/code-review medium 28de4da..HEAD`: no bug that breaks the cost cap. Applied its simpler form: every builder
   that does not end normally (`rc != 0`: time limit, kill, crash) is charged its whole budget, test for 124, 137
   and 1. Review ends here.
+- Sixth `/code-review medium 8647ad3..HEAD` found that `rc != 0` was too coarse; replaced by the exact rule: a
+  builder stopped by the time limit or a signal (124, 128+) or without a result line is charged the larger of its
+  budget and its reported cost, a normal error end (exit 1 with a result line: max turns, budget) its reported cost.
+  A failed `score.mjs` or `jq` charges the budget and leaves the run out of the report instead of stopping the
+  harness. Tests for 124, 137, 124 over budget and 1.
