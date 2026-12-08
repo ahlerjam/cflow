@@ -195,7 +195,10 @@ of the agent branch, by `<live> end <agent> <id> <owner> <state>`.
      (matches that are untracked and gitignored); `cp -p` each to the same relative path in `<run>`.
    - No such file: copy `<repo>/.env` if it exists and `git -C <repo> check-ignore -q .env` succeeds.
    Never copy a file that is not gitignored, never `git add` a copied file, never print one. Afterwards `ls -a <run>`
-   shows `.env`. Not in a cloud session: there the environment's variables apply.
+   shows `.env`. In the same call run `sh "${SLICE_PLUGIN_DIR:-${CLAUDE_PLUGIN_ROOT}}/scripts/secrets-check.sh"` on
+   the copied files: it names each variable whose value looks like a live production key, never the value. Show its
+   lines to the person once, as a warning; they do not stop the run. Not in a cloud session: there the environment's
+   variables apply.
 4. Settings file: `<repo>/.claude/slice-run.json`, except when the env var `CLAUDE_CODE_REMOTE` is `true` (cloud VM, no
    sandbox): then `${CLAUDE_PLUGIN_ROOT}/profiles/cloud.json`. Browser: when any feature is marked `ui`, `<mcp>` is
    ` --mcp-config "${CLAUDE_PLUGIN_ROOT}/mcp/playwright.json"` (a headless Playwright server, tools
@@ -293,8 +296,12 @@ of the agent branch, by `<live> end <agent> <id> <owner> <state>`.
    `origin/<agentBranch>` is ahead of the local agent branch, bring `<agent>` up to it
    (`git -C <agent> merge --ff-only origin/<agentBranch>`; when the local branch has commits of its own, so that no
    fast-forward is possible, `git -C <agent> merge --no-edit origin/<agentBranch>`; parallel cloud runs push there).
-   Then merge the current
-   agent branch (`git merge --no-edit <agentBranch>`; a conflict is a red gate). The builder wrote the tests the gate
+   Then merge the current agent branch:
+   `sh "${SLICE_PLUGIN_DIR:-${CLAUDE_PLUGIN_ROOT}}/scripts/merge-agent.sh" <run> <agentBranch>`. Exit 0: go on.
+   Exit 1: a red gate. Exit 3 (a conflict; its stdout lists the paths, the merge stays in progress): resume the
+   builder once, as in step 6, with the prompt `<GOAL> Merging <agentBranch> into the run branch conflicts in: <paths>. Resolve the merge in progress keeping the intent of both sides, rerun the E2E tests and commit the merge.`,
+   wait as in step 5, then run this gate again from its start, `testCommand` included. A second exit 3, or a merge
+   still in progress after that attempt: `git -C <run> merge --abort`, a red gate. The builder wrote the tests the gate
    runs, so check them first; each of these is a red gate:
    - `node "${SLICE_PLUGIN_DIR:-${CLAUDE_PLUGIN_ROOT}}/scripts/guard-features.mjs" gate <run> <id>` prints anything
      but `ok` (features.json changed beyond `passes`, or it cannot be compared).
