@@ -163,3 +163,8 @@ The `total_cost_usd` of every `result` line in a `/goal` session is the session 
 - Final state 57a0154: real f5 run under `LC_ALL=de_DE.UTF-8` (budgets `4.00`/`6.35`, both builders made model
   calls and were scored, report printed, 2.05 $, exit 0); real `kein-modell` run (stopped after two base runs,
   "1 runs skipped", 0 $, exit 2); `/security-review` on the final state: no findings.
+- `/code-review medium b7ca0ad..HEAD` and `/simplify` (four agents) on the last code commit 57a0154: no fix needed.
+  Review: no finding breaks the cost cap or the spec (a failed scoring is charged its whole budget on purpose; its
+  idle reset was asked for by the previous review; the rest is report display, test gaps and wording). Simplify:
+  `declare -A` is not POSIX sh, a `case` instead of `eval` on the fixed words base/head or a helper for two
+  call sites would add nothing, the `errorOf` parameter name was asked for by the previous review.
