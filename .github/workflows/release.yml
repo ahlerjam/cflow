@@ -43,8 +43,7 @@ jobs:
             git rev-parse -q --verify "refs/tags/$name--v$version" >/dev/null && continue
             out="$RUNNER_TEMP/harness-$name"
             # Exit 2 (a cap hit, or runs left out without a model call) may still write a partial report; no failure
-            # may block the release. The
-            # builders do not get the paths of the step's output files.
+            # may block the release. The builders do not get the paths of the step's output files.
             env -u GITHUB_OUTPUT -u GITHUB_ENV -u GITHUB_PATH -u GITHUB_STEP_SUMMARY \
               sh "$harness" --base "$prev" --head HEAD --max-cost-usd 100 --max-minutes 300 --out "$out" ||
               echo "::warning::$name harness comparison exited with $?"
