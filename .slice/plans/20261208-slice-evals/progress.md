@@ -155,3 +155,8 @@ The `total_cost_usd` of every `result` line in a `/goal` session is the session 
   label as a small function, shared `modelAnswer`/`syntheticAnswer` lines in the tests. Not applied: bash arrays
   (the script is POSIX sh), dropping the 0 $ check (the code review asked for it), stopping on the first idle run
   (one passing API error must not end a release comparison).
+- `/code-review medium ff34471..HEAD` on the simplify commit; applied: a run whose scoring failed is listed in
+  `report.md` too and gives exit 2 (the line is now "Left out: <run> (<reason>), ..."), it resets the idle count,
+  the idle stop names how many runs it skipped, `eval` without a subshell, no shadowed name in `errorOf`. Not applied:
+  guarding `eval` against version names other than base/head (the plan only makes those two), one hand-written init
+  line in a test.

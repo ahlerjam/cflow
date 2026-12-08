@@ -367,7 +367,7 @@ echo '{"type":"result","subtype":"success","is_error":false,"total_cost_usd":0.5
   assert.equal(r.code, 2, r.out)
   assert.match(r.out, /cli-base-1: claude made no model call \(API Error: Overloaded\), run left out/)
   assert.match(r.out, /^\| cli \| - \| 0 \| - \|/m)
-  assert.match(r.out, /^Left out, no model call: cli-base-1\.$/m)
+  assert.match(r.out, /^Left out: cli-base-1 \(no model call\)\.$/m)
   assert.match(r.out, /total cost \$0\.50/)
 })
 
@@ -420,6 +420,6 @@ echo '{"type":"result","subtype":"success","is_error":false,"total_cost_usd":0.1
 `, {}, { modelCall: false, trials: 2 })
   assert.equal(r.code, 2, r.out)
   assert.match(r.out, /cli-head-1: scored/)
-  assert.match(r.out, /cli-base-2: claude made no model call .*\n.*two base runs in a row made no model call, harness stopped/)
+  assert.match(r.out, /cli-base-2: claude made no model call .*\n.*two base runs in a row made no model call, harness stopped, 1 runs skipped/)
   assert.doesNotMatch(r.out, /cli-head-2/)
 })

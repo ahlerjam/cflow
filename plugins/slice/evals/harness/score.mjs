@@ -22,12 +22,12 @@ const result = messages.findLast(m => m.type === 'result')
 const endedWithResult = messages.at(-1)?.type === 'result'
 // A real model answer names its model; claude's own error messages (unknown model, API errors) say <synthetic>.
 const modelCalled = messages.some(m => m.type === 'assistant' && m.message?.model && m.message.model !== '<synthetic>')
-function errorOf (result) {
-  if (!result) return 'no result line'
-  if (!result.is_error) return undefined
+function errorOf (r) {
+  if (!r) return 'no result line'
+  if (!r.is_error) return undefined
   // An error with subtype "success" (unknown model, API error) only names its cause in the result text.
-  if (result.subtype === 'success') return String(result.result ?? '').split('\n')[0].slice(0, 120) || 'error'
-  return result.subtype ?? 'error'
+  if (r.subtype === 'success') return String(r.result ?? '').split('\n')[0].slice(0, 120) || 'error'
+  return r.subtype ?? 'error'
 }
 const error = errorOf(result)
 const asked = messages
