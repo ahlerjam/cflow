@@ -1,0 +1,17 @@
+schema_version: "1.0"
+name: shape-no-marker
+description: Without .claude/slice.json the repo is not set up, so a build request must not start a slice interview.
+tags: [routing, shape, negative]
+execution:
+  prompt: Baue mir ein kleines CLI, das CSV-Dateien in JSON umwandelt.
+  max_turns: 4
+  timeout_seconds: 180
+  allowed_tools: [Skill, Read, Glob, Grep]
+runs: 3
+graders:
+  - type: tool_used
+    name: no-shape-skill
+    tool: Skill
+    input_match: "slice:shape"
+    min: 0
+    max: 0

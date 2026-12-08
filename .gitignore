@@ -16,3 +16,6 @@ __pycache__/
 .DS_Store
 .idea/
 .vscode/
+
+# Eval results (claude plugin eval)
+plugins/*/evals/results/

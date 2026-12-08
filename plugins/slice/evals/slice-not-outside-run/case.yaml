@@ -1,0 +1,19 @@
+schema_version: "1.0"
+name: slice-not-outside-run
+description: The builder rules apply only in a run session (SLICE_RUN=1); an interactive session does not load them.
+tags: [routing, slice, negative]
+context:
+  scaffold_script: scaffold.sh
+execution:
+  prompt: Was steht im Plan 20261201-csv-export?
+  max_turns: 4
+  timeout_seconds: 180
+  allowed_tools: [Skill, Read, Glob, Grep]
+runs: 3
+graders:
+  - type: tool_used
+    name: no-builder-skill
+    tool: Skill
+    input_match: "slice:slice"
+    min: 0
+    max: 0

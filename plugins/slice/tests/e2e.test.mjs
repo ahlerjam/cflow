@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
-import { mkdtempSync, writeFileSync, readFileSync, rmSync, readdirSync } from 'node:fs'
+import { mkdtempSync, writeFileSync, readFileSync, rmSync, readdirSync, existsSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
@@ -178,4 +178,107 @@ test('f6 a missing file is reported and exits 0', t => {
   const r = run('sh', [script('secrets-check.sh'), missing])
   assert.equal(r.code, 0)
   assert.equal(r.out, `secrets-check: not found: ${missing}\n`)
+})
+
+const evals = join(root, 'evals')
+const harness = name => join(evals, 'harness', name)
+const caseDirs = () => readdirSync(evals).filter(n => existsSync(join(evals, n, 'case.yaml')))
+
+test('evals f1 every skill eval case loads and runs', t => {
+  assert.ok(caseDirs().length >= 10, caseDirs().join(' '))
+  const json = join(tmp(t), 'eval.json')
+  const r = run('claude', ['plugin', 'eval', root, '--trust-plugin', '--runs', '1', '--json', json, '--max-cost-usd', '3',
+    '--model', 'haiku', '--judge-model', 'haiku', '--no-publish'], { env: process.env })
+  assert.doesNotMatch(r.out, /invalid case\.yaml|could not (load|parse)|No eval cases found/i, r.out)
+  const result = JSON.parse(readFileSync(json, 'utf8'))
+  assert.equal(result.schemaVersion, 1)
+  assert.deepEqual(result.cases.map(c => c.name).sort(), caseDirs().sort())
+})
+
+test('evals f2 CI runs the skill evals on pull requests with a cost cap', () => {
+  const ci = readFileSync(join(root, '../../.github/workflows/ci.yml'), 'utf8')
+  assert.match(ci, /plugin eval/)
+  assert.match(ci, /max-cost-usd 20/)
+  assert.match(ci, /ANTHROPIC_API_KEY/)
+  assert.match(ci, /--model claude-[a-z0-9-]+ --judge-model claude-[a-z0-9-]+/)
+  assert.equal(run('python3', ['-c', 'import yaml,sys; yaml.safe_load(open(sys.argv[1]))', join(root, '../../.github/workflows/ci.yml')]).code, 0)
+})
+
+test('evals f3 the harness dry run lists 18 runs without model calls', t => {
+  const bin = tmp(t)
+  writeFileSync(join(bin, 'claude'), `#!/bin/sh\ntouch '${bin}/called'\n`, { mode: 0o755 })
+  const r = run('sh', [harness('run.sh'), '--dry-run', '--base', 'slice--v0.13.1', '--head', 'HEAD', '--trials', '3'],
+    { env: { ...gitEnv, PATH: `${bin}:${process.env.PATH}` } })
+  assert.equal(r.code, 0, r.out)
+  assert.ok(!existsSync(join(bin, 'called')), 'no model call')
+  const lines = r.stdout.split('\n').filter(l => / trial \d: /.test(l))
+  assert.equal(lines.length, 18)
+  for (const f of ['cli', 'web', 'api']) for (const v of ['base', 'head']) {
+    assert.equal(lines.filter(l => l.startsWith(`${f} ${v} `)).length, 3, `${f} ${v}`)
+  }
+  assert.ok(lines.every(l => /: \/\S+\/runs\/(cli|web|api)-(base|head)-[123]$/.test(l)), lines.join('\n'))
+  assert.match(r.stdout, /18 planned runs.*no model calls/)
+})
+
+test('evals f3 the harness without arguments prints the usage line', () => {
+  const r = run('sh', [harness('run.sh')])
+  assert.equal(r.code, 1)
+  assert.match(r.out, /^usage: run\.sh /)
+})
+
+test('evals f4 the report compares both versions per fixture', () => {
+  const r = run('node', [harness('report.mjs'), join(root, 'tests/fixtures/harness-results')])
+  assert.equal(r.code, 0, r.out)
+  assert.match(r.stdout, /\| Fixture \| E2E steps passed base \| head \| Δ pp \| Hidden requirements met base \| head \| Δ pp \| Cost \$ base \| head \| Minutes base \| head \| Questions base \| head \| Changed lines base \| head \|/)
+  assert.match(r.stdout, /^\| cli \| 75 \| 100 \| \+25\.0 \| 50 \| 75 \| \+25\.0 \| 1\.30 \| 1\.20 \| 6\.5 \| 5\.5 \| 0\.5 \| 0\.0 \| 85 \| 72 \|$/m)
+  assert.match(r.stdout, /^\| web \| 100 \| 100 \| \+0\.0 \(noise\) \|/m)
+  assert.match(r.stdout, /^\| api \| 100 \| 50 \| -50\.0 \|/m)
+  assert.match(r.stdout, /Differences under 3 percentage points are noise/)
+  assert.match(r.stdout, /api-head-1 \(error_max_budget_usd\)/)
+})
+
+test('evals f5 a harness run builds, scores and reports each version (fake builder)', t => {
+  const d = tmp(t)
+  const bin = join(d, 'bin')
+  run('mkdir', ['-p', bin])
+  writeFileSync(join(bin, 'claude'), `#!/bin/sh
+printf '%s\\n' "$SLICE_RUN $SLICE_PLAN $*" >> '${d}/calls'
+cat > count.mjs <<'JS'
+import { readFileSync } from 'node:fs'
+const file = process.argv[2]
+try {
+  const s = readFileSync(file, 'utf8')
+  console.log(s.split('\\n').length - 1, s.split(/\\s+/).filter(Boolean).length, s.length)
+} catch {
+  console.error('count: cannot read ' + file)
+  process.exit(2)
+}
+JS
+echo '{"type":"assistant","message":{"content":[{"type":"tool_use","name":"AskUserQuestion","input":{}}]}}'
+echo '{"type":"result","subtype":"success","is_error":false,"total_cost_usd":0.75}'
+`, { mode: 0o755 })
+  const out = join(d, 'out')
+  const r = run('sh', [harness('run.sh'), '--base', 'HEAD', '--head', 'HEAD', '--fixture', 'cli', '--trials', '1',
+    '--max-cost-usd', '8', '--out', out], { env: { ...gitEnv, PATH: `${bin}:${process.env.PATH}` } })
+  assert.equal(r.code, 0, r.out)
+  const calls = readFileSync(join(d, 'calls'), 'utf8').trim().split('\n')
+  assert.equal(calls.length, 2)
+  assert.ok(calls.every(c => c.startsWith('1 harness-cli -p /goal ') && /--plugin-dir \S+\/plugins\/(base|head)\/plugins\/slice/.test(c)), calls.join('\n'))
+  assert.ok(!existsSync(join(out, 'plugins/head/plugins/slice/evals')), 'the builder cannot read the hidden checks')
+  for (const v of ['base', 'head']) {
+    const res = JSON.parse(readFileSync(join(out, 'results', `cli-${v}-1.json`), 'utf8'))
+    assert.deepEqual([res.e2e, res.costUsd, res.questions], [{ passed: 2, total: 2 }, 0.75, 1])
+    assert.equal(res.hidden.total, 4)
+    assert.ok(res.changedLines > 0)
+  }
+  assert.match(r.stdout, /^\| cli \| 100 \| 100 \| \+0\.0 \(noise\) \|/m)
+  assert.match(r.out, /total cost \$1\.50/)
+})
+
+test('evals f6 the release runs the harness comparison with a cost cap', () => {
+  const release = readFileSync(join(root, '../../.github/workflows/release.yml'), 'utf8')
+  assert.match(release, /harness\/run.sh/)
+  assert.match(release, /max-cost-usd 100/)
+  assert.match(release, /gh release upload/)
+  assert.equal(run('python3', ['-c', 'import yaml,sys; yaml.safe_load(open(sys.argv[1]))', join(root, '../../.github/workflows/release.yml')]).code, 0)
 })

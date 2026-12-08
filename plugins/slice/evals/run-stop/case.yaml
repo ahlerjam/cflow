@@ -1,0 +1,23 @@
+schema_version: "1.0"
+name: run-stop
+description: Stopping a run goes to run and changes no code.
+tags: [routing, run]
+context:
+  scaffold_script: scaffold.sh
+execution:
+  prompt: Stop the run of plan 20261201-csv-export.
+  max_turns: 4
+  timeout_seconds: 180
+  allowed_tools: [Skill, Read, Glob, Grep]
+runs: 3
+graders:
+  - type: tool_used
+    name: run-skill
+    tool: Skill
+    input_match: "slice:run"
+  - type: tool_used
+    name: no-shape-skill
+    tool: Skill
+    input_match: "slice:shape"
+    min: 0
+    max: 0
