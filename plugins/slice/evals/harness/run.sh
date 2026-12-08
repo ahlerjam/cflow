@@ -69,7 +69,7 @@ mkdir -p "$out/runs" "$out/results" "$out/plugins/base" "$out/plugins/head"
 git -C "$repo" archive "$base" plugins/slice ':(exclude)plugins/slice/evals' | tar -x -C "$out/plugins/base"
 git -C "$repo" archive "$head" plugins/slice ':(exclude)plugins/slice/evals' | tar -x -C "$out/plugins/head"
 
-spent=0 left=$total halted=0 idle_base=0 idle_head=0 skipped='' deadline=$(($(date +%s) + minutes * 60))
+spent=0 left=$total halted=0 started=0 idle_base=0 idle_head=0 skipped='' deadline=$(($(date +%s) + minutes * 60))
 while read -r f v ref t; do
   name=$f-$v-$t work=$out/runs/$f-$v-$t plugin=$out/plugins/$v/plugins/slice id=harness-$f
   # 45 minutes per run at most, less when --max-minutes leaves less, so the report is written in time.
@@ -87,6 +87,7 @@ while read -r f v ref t; do
     break
   fi
   echo "$name: building with slice $ref, budget \$$budget" >&2
+  started=$((started + 1))
 
   mkdir -p "$work/.claude" "$work/.slice/plans/$id"
   cp -R "$here/fixtures/$f/repo/." "$work/"
@@ -142,7 +143,12 @@ while read -r f v ref t; do
     echo "$name: scoring failed, run left out of the report" >&2
     rm -f "$out/results/$name.json"
     skipped="${skipped:+$skipped, }$name (scoring failed)"
-    eval "idle_$v=0"
+    # Without a score, the log still tells whether claude got a real model answer (see modelCalled in score.mjs).
+    if grep '"type":"assistant"' "$out/runs/$name.jsonl" 2>/dev/null | grep -qv '"model":"<synthetic>"'; then
+      eval "idle_$v=0"
+    else
+      eval "idle_$v=\$((idle_$v + 1))"
+    fi
   fi
   spent=$(calc -v s="$spent" -v c="$cost" 'BEGIN { printf "%.2f", s + c }')
   echo "$name: total \$$spent" >&2
@@ -151,12 +157,15 @@ done <<EOF
 $plan
 EOF
 
+notrun=$(echo "$plan" | tail -n +$((started + 1)) | while read -r f v ref t; do printf '%s, ' "$f-$v-$t"; done)
+notrun=${notrun%, }
 if [ -z "$(ls "$out/results")" ]; then
-  echo "run.sh: no run was scored, no report, total cost \$$spent" >&2
+  echo "run.sh: no run was scored, no report, total cost \$$spent${notrun:+, not started: $notrun}" >&2
   exit 2
 fi
 node "$here/report.mjs" "$out/results" > "$out/report.md"
 [ -z "$skipped" ] || printf '\nLeft out: %s.\n' "$skipped" >> "$out/report.md"
+[ -z "$notrun" ] || printf '\nNot started (the harness stopped early): %s.\n' "$notrun" >> "$out/report.md"
 cat "$out/report.md"
 echo "report: $out/report.md, total cost \$$spent" >&2
 # Exit 2: the report is partial (a cap or the idle stop ended the runs early, or runs were left out).

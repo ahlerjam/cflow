@@ -168,3 +168,8 @@ The `total_cost_usd` of every `result` line in a `/goal` session is the session 
   idle reset was asked for by the previous review; the rest is report display, test gaps and wording). Simplify:
   `declare -A` is not POSIX sh, a `case` instead of `eval` on the fixed words base/head or a helper for two
   call sites would add nothing, the `errorOf` parameter name was asked for by the previous review.
+- Applied the two remaining findings of the `b7ca0ad..HEAD` review after all: a run whose scoring failed counts as
+  idle or not by its own log (an assistant message with a real model id), so neither review's case breaks the
+  idle stop; runs never started because a cap or the idle stop ended the harness are named in `report.md`
+  ("Not started (the harness stopped early): ...") and in the no-report message. Tests for the cost-cap stop, the
+  idle stop and a failed scoring.

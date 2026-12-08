@@ -421,5 +421,23 @@ echo '{"type":"result","subtype":"success","is_error":false,"total_cost_usd":0.1
   assert.equal(r.code, 2, r.out)
   assert.match(r.out, /cli-head-1: scored/)
   assert.match(r.out, /cli-base-2: claude made no model call .*\n.*two base runs in a row made no model call, harness stopped, 1 runs skipped/)
-  assert.doesNotMatch(r.out, /cli-head-2/)
+  assert.doesNotMatch(r.out, /cli-head-2: building/)
+  assert.match(r.out, /^Not started \(the harness stopped early\): cli-head-2\.$/m)
+})
+
+test('evals f5 runs stopped by the cost cap are named in the report', t => {
+  const { r } = harnessWithFakeClaude(t, () => `echo '{"type":"result","subtype":"success","is_error":false,"total_cost_usd":7.8}'
+`)
+  assert.equal(r.code, 2, r.out)
+  assert.match(r.out, /cost cap \$8 reached after \$7\.80, 1 runs skipped/)
+  assert.match(r.out, /^Not started \(the harness stopped early\): cli-head-1\.$/m)
+})
+
+test('evals f5 a run whose scoring fails is listed as left out', t => {
+  const { r } = harnessWithFakeClaude(t, () => `mkdir -p .slice/plans/harness-cli/progress.md
+echo '{"type":"result","subtype":"success","is_error":false,"total_cost_usd":0.5}'
+`)
+  assert.equal(r.code, 2, r.out)
+  assert.match(r.out, /cli-base-1: scoring failed, run left out of the report/)
+  assert.match(r.out, /no run was scored, no report, total cost \$8\.00/)
 })
