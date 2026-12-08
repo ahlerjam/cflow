@@ -87,3 +87,6 @@ The `total_cost_usd` of every `result` line in a `/goal` session is the session 
   applied, as they concern balance or display of an already capped partial report or are speculative: fixture order
   under a cap, head getting less time near the deadline, `-k 60` past the deadline, reused `--out` folders, a CI
   summary for an eval JSON without aggregates. `/security-review` rerun on the final state: no findings.
+- Fifth `/code-review medium 28de4da..HEAD`: no bug that breaks the cost cap. Applied its simpler form: every builder
+  that does not end normally (`rc != 0`: time limit, kill, crash) is charged its whole budget, test for 124, 137
+  and 1. Review ends here.

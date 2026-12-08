@@ -100,12 +100,12 @@ while read -r f v ref t; do
     --output-format stream-json --verbose --model "$model" --max-turns 100 --max-budget-usd "$budget" \
     --permission-mode dontAsk --permission-prompts none --settings .claude/slice-run.json \
     --plugin-dir "$plugin" "$@" > "$out/runs/$name.jsonl" 2> "$out/runs/$name.err" < /dev/null) || rc=$?
-  [ "$rc" = 0 ] || echo "$name: builder exited with $rc (124 or 137: time limit), see $out/runs/$name.err" >&2
+  [ "$rc" = 0 ] || echo "$name: builder exited with $rc (124: time limit), see $out/runs/$name.err" >&2
   node "$here/score.mjs" "$here/fixtures/$f" "$work" "$out/runs/$name.jsonl" "$v" "$ref" "$t" \
     $(($(date +%s) - start)) "$profile" > "$out/results/$name.json"
-  # A builder that died without a result line, or was stopped by the time limit after one, reports too little cost;
+  # A builder that did not end normally (time limit, kill, crash) may have spent more than its last result line says;
   # count its whole budget so the cap still holds.
-  spent=$(jq -r --arg b "$budget" --argjson rc "$rc" 'if .error == "no result line" or $rc == 124 or $rc == 137 then $b else .costUsd end' \
+  spent=$(jq -r --arg b "$budget" --argjson rc "$rc" 'if .error == "no result line" or $rc != 0 then $b else .costUsd end' \
     "$out/results/$name.json" |
     awk -v s="$spent" '{ printf "%.2f", s + $1 }')
   echo "$name: done, results $out/results/$name.json, total \$$spent" >&2
