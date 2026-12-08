@@ -187,3 +187,7 @@ The `total_cost_usd` of every `result` line in a `/goal` session is the session 
   original), the charge line is split with one `read -r`, `--charge` prints the cost unrounded (rounding per run
   would let the total drift below the real cost), and an unreadable log is named on stderr when the budget is
   charged. Kept: a missing log costs the whole budget (cautious on purpose).
+- Last `/code-review medium f741de2..HEAD`: no fix needed; nothing breaks the cost cap or the spec. Kept: `spent` is
+  rounded to cents per run (at most about 0.09 $ over 18 runs against a 100 $ cap), whitespace at the edges of an
+  error text is trimmed by `read`, message wording for an unreadable log, number format of the charge line,
+  backslashes in a user-chosen `--out` path in echo messages.
