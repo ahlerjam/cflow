@@ -16,14 +16,26 @@
   no secret; the step then prints a notice and skips.
 - The release runs the harness only for a plugin that has `evals/harness/run.sh` and an earlier tag; base is that
   tag, head is the release commit. A failed or capped comparison does not block the release; the (partial) report is
-  attached when present. bubblewrap and socat are installed so the builders' sandbox from `profiles/run.json` works on
-  the runner.
+  attached when present.
+- Builders use `profiles/run.json` (sandboxed) only where a nested user namespace works (`unshare -U unshare -U
+  true`); otherwise `profiles/cloud.json`, as slice does in cloud sessions. Found in the first real f5 run: inside a
+  slice run session on the dev desktop only one level of user namespaces is allowed, so every Bash call of a
+  sandboxed builder failed with `apply-seccomp: unshare(CLONE_NEWUSER): Operation not permitted` (also with the
+  outer sandbox off). GitHub's Ubuntu runners restrict unprivileged user namespaces too, so the release harness
+  will usually take the cloud profile.
 - Harness builders run with `--model sonnet` by default (`--model` to change), `--max-turns 100`, and each run gets
   the remaining cap divided by the remaining runs as `--max-budget-usd`; below 0.5 $ per run the harness stops with
   exit 2 and still writes the report.
 - The builder loads the plugin from `git archive <ref>` without `evals/`, so the hidden checks are out of its reach.
 - "Questions to the person" = `AskUserQuestion` calls plus `Needs decision` entries in the plan's `progress.md`.
 - The f5 E2E test uses a fake `claude` on `PATH` (no cost); the real run of the f5 step is recorded below.
+
+## Real harness run (f5, 2026-12-08)
+`sh plugins/slice/evals/harness/run.sh --base HEAD --head HEAD --fixture cli --trials 1 --max-cost-usd 8`, Sonnet,
+cloud profile (see above): both builders committed f1 and f2, ran `/simplify` and `/code-review`; E2E 100 % / 100 %,
+hidden requirements 75 % / 75 %, 1.14 $ and 0.85 $, 2.4 and 2.1 minutes, total 1.99 $, exit 0. Two earlier
+attempts with the sandboxed profile cost about 0.4 $ and are what led to the fallback.
+The `total_cost_usd` of every `result` line in a `/goal` session is the session total, so the score takes the last.
 
 ## Suggestions
 - Grow the eval suite to 20–50 cases from later slice failures (decided, not part of this plan).

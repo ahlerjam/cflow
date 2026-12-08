@@ -46,6 +46,14 @@ if [ "$dry" = 1 ]; then
   exit 0
 fi
 
+# The run profile's sandbox needs a user namespace inside the one this script may already run in. Where that is
+# refused (a nested slice session, CI runners), every Bash call of the builder fails, so use slice's cloud profile.
+profile=run.json
+if ! unshare -U unshare -U true 2>/dev/null; then
+  profile=cloud.json
+  echo "run.sh: nested sandboxes are not possible here, builders run without sandbox (profiles/cloud.json)" >&2
+fi
+
 mkdir -p "$out/runs" "$out/results"
 for v in base head; do
   mkdir -p "$out/plugins/$v"
@@ -67,7 +75,7 @@ for f in $fixtures; do for v in base head; do t=1; while [ "$t" -le "$trials" ];
   cp -R "$here/fixtures/$f/repo/." "$work/"
   printf '.claude/\n' > "$work/.gitignore"
   printf '{"agentBranch": "agent", "testCommand": "node --test", "maxTurns": 100}\n' > "$work/.claude/slice.json"
-  cp "$plugin/profiles/run.json" "$work/.claude/slice-run.json"
+  cp "$plugin/profiles/$profile" "$work/.claude/slice-run.json"
   git -C "$work" init -q -b main
   git -C "$work" -c user.name=harness -c user.email=harness@localhost add -A
   git -C "$work" -c user.name=harness -c user.email=harness@localhost commit -qm base
