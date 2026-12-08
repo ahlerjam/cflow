@@ -1,1 +1,1 @@
-{"state": "running", "runBranch": "slice/run-20261208-slice-stand-sicherheit", "sessionId": "ce4e3719-a0be-4582-a8f3-1576fa161b24", "started": "2026-12-08T19:00:53Z", "builderModel": "opus"}
+{"state": "partial", "runBranch": "slice/run-20261208-slice-stand-sicherheit", "sessionId": "ce4e3719-a0be-4582-a8f3-1576fa161b24", "started": "2026-12-08T19:00:53Z", "finished": "2026-12-08T19:14:37Z", "builderModel": "opus", "reason": "f1 blocked: engines needs Claude Code >= 2.1.323, machine has 2.1.311 (D1); two resumes without progress"}
