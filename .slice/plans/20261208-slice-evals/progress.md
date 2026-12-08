@@ -101,3 +101,7 @@ The `total_cost_usd` of every `result` line in a `/goal` session is the session 
   guard looks at the results folder, so a harness whose every scoring failed exits 2 with the total cost. Kept: test
   gaps for the scoring-failure branch, unequal trial counts after a scoring failure, exit codes 125-127. Review ends
   here.
+- Eighth `/code-review medium 122a41c..HEAD`: clean pass, no fix needed. None of its nine findings shows a break of
+  the cost cap or the spec: a reused `--out` folder (default and release use fresh ones), result lines followed by
+  other messages or a cut-off line (the real f5 logs end on the result line; an OOM kill exits 137, which is
+  covered), the report's cost column after a crash (display only), test gaps, structure and log wording.
