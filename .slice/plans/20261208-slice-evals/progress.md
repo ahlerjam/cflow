@@ -194,3 +194,8 @@ The `total_cost_usd` of every `result` line in a `/goal` session is the session 
 - Final code 05e56f0: real f5 run under `LC_ALL=de_DE.UTF-8` (budgets `4.00`/`6.65`, both builders scored, report
   printed, 2.07 $, exit 0); real `kein-modell --trials 2` run (all runs left out as "no model call", stopped after
   two base runs, "not started: cli-head-2", 0 $, exit 2); `/security-review` on the final state: no findings.
+- `/simplify` on 6f0e9b4..05e56f0 (four agents); applied: the result JSON no longer carries `endedWithResult` and
+  `modelCalled` (nothing reads them since `--charge`), the fallback sets `kind`/`cost`/`error` directly. Not applied:
+  `<<<` and `declare -A` (not POSIX sh), JSON instead of the charge line (would bring back echo/jq in the shell),
+  `case` instead of `eval` on the fixed words base/head, not-started names from recorded runs instead of `left`
+  (`left` is right at every stop and tested), a helper for the run name.

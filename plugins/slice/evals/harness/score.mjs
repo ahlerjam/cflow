@@ -57,7 +57,7 @@ if (!profile) {
 
 const git = (...args) => spawnSync('git', ['-C', work, ...args], { encoding: 'utf8' }).stdout
 
-const { messages, costUsd, endedWithResult, modelCalled, error } = readLog(log)
+const { messages, costUsd, error } = readLog(log)
 const asked = messages
   .filter(m => m.type === 'assistant')
   .flatMap(m => m.message?.content ?? [])
@@ -94,7 +94,5 @@ console.log(JSON.stringify({
   minutes: Number((Number(seconds) / 60).toFixed(1)),
   questions: asked + decisions,
   changedLines,
-  endedWithResult,
-  modelCalled,
   error
 }, null, 2))
