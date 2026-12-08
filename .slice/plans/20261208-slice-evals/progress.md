@@ -105,3 +105,12 @@ The `total_cost_usd` of every `result` line in a `/goal` session is the session 
   the cost cap or the spec: a reused `--out` folder (default and release use fresh ones), result lines followed by
   other messages or a cut-off line (the real f5 logs end on the result line; an OOM kill exits 137, which is
   covered), the report's cost column after a crash (display only), test gaps, structure and log wording.
+
+## Acceptance fix (f5)
+- Independent acceptance failed f5: under `de_DE` awk wrote the budget as `4,00`, claude rejected
+  `--max-budget-usd 4,00`, no builder started and the harness still charged 8.00 $. f5 was set back to false.
+  Fixed in 302ccc5: every awk call runs with `LC_ALL=C` (only there, so builders keep the person's locale);
+  `--max-cost-usd` must be a positive number, else the usage line; `report.mjs` names a missing folder instead of
+  throwing. Tests: budget under `de_DE.UTF-8`, invalid caps, missing report folder.
+- Real f5 run again under `LC_ALL=de_DE.UTF-8`: budgets `4.00` and `7.04` reached the builders, both started and
+  were scored, report printed, total 1.71 $, exit 0. f5 set to true again.
