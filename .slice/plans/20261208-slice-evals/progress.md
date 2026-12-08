@@ -191,3 +191,6 @@ The `total_cost_usd` of every `result` line in a `/goal` session is the session 
   rounded to cents per run (at most about 0.09 $ over 18 runs against a 100 $ cap), whitespace at the edges of an
   error text is trimmed by `read`, message wording for an unreadable log, number format of the charge line,
   backslashes in a user-chosen `--out` path in echo messages.
+- Final code 05e56f0: real f5 run under `LC_ALL=de_DE.UTF-8` (budgets `4.00`/`6.65`, both builders scored, report
+  printed, 2.07 $, exit 0); real `kein-modell --trials 2` run (all runs left out as "no model call", stopped after
+  two base runs, "not started: cli-head-2", 0 $, exit 2); `/security-review` on the final state: no findings.
