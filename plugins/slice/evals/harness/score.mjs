@@ -4,9 +4,9 @@ import { readFileSync, existsSync } from 'node:fs'
 import { spawnSync } from 'node:child_process'
 import { basename, join } from 'node:path'
 
-const [fixtureDir, work, log, version, ref, trial, seconds] = process.argv.slice(2)
-if (!seconds) {
-  console.error('usage: score.mjs <fixture-dir> <work-dir> <builder.jsonl> <base|head> <ref> <trial> <seconds>')
+const [fixtureDir, work, log, version, ref, trial, seconds, profile] = process.argv.slice(2)
+if (!profile) {
+  console.error('usage: score.mjs <fixture-dir> <work-dir> <builder.jsonl> <base|head> <ref> <trial> <seconds> <run|cloud>')
   process.exit(1)
 }
 
@@ -47,6 +47,7 @@ console.log(JSON.stringify({
   version,
   ref,
   trial: Number(trial),
+  profile,
   e2e: score(checks.e2e),
   hidden: score(checks.hidden),
   costUsd: result?.total_cost_usd ?? 0,

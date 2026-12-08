@@ -44,7 +44,8 @@ const pp = (a, b) => {
 const lines = [
   `# slice harness: base ${refOf('base')} vs head ${refOf('head')}`,
   '',
-  `${trialsOf('base')} trial(s) for base, ${trialsOf('head')} for head; scores in %, other columns are means per run.`,
+  `${trialsOf('base')} trial(s) for base, ${trialsOf('head')} for head; scores in %, other columns are means per run. ` +
+    `Builder profile: ${[...new Set(results.map(r => r.profile ?? 'unknown'))].join(', ')}.`,
   '',
   '| Fixture | E2E steps passed base | head | Δ pp | Hidden requirements met base | head | Δ pp | Cost $ base | head | Minutes base | head | Questions base | head | Changed lines base | head |',
   '|---|--:|--:|--:|--:|--:|--:|--:|--:|--:|--:|--:|--:|--:|--:|'

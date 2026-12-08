@@ -183,6 +183,8 @@ test('f6 a missing file is reported and exits 0', t => {
 const evals = join(root, 'evals')
 const harness = name => join(evals, 'harness', name)
 const caseDirs = () => readdirSync(evals).filter(n => existsSync(join(evals, n, 'case.yaml')))
+const workflow = name => readFileSync(join(root, '../../.github/workflows', name), 'utf8')
+const validYaml = name => run('python3', ['-c', 'import yaml,sys; yaml.safe_load(open(sys.argv[1]))', join(root, '../../.github/workflows', name)]).code === 0
 
 test('evals f1 every skill eval case loads and runs', t => {
   assert.ok(caseDirs().length >= 10, caseDirs().join(' '))
@@ -196,12 +198,12 @@ test('evals f1 every skill eval case loads and runs', t => {
 })
 
 test('evals f2 CI runs the skill evals on pull requests with a cost cap', () => {
-  const ci = readFileSync(join(root, '../../.github/workflows/ci.yml'), 'utf8')
+  const ci = workflow('ci.yml')
   assert.match(ci, /plugin eval/)
   assert.match(ci, /max-cost-usd 20/)
   assert.match(ci, /ANTHROPIC_API_KEY/)
   assert.match(ci, /--model claude-[a-z0-9-]+ --judge-model claude-[a-z0-9-]+/)
-  assert.equal(run('python3', ['-c', 'import yaml,sys; yaml.safe_load(open(sys.argv[1]))', join(root, '../../.github/workflows/ci.yml')]).code, 0)
+  assert.ok(validYaml('ci.yml'))
 })
 
 test('evals f3 the harness dry run lists 18 runs without model calls', t => {
@@ -234,6 +236,7 @@ test('evals f4 the report compares both versions per fixture', () => {
   assert.match(r.stdout, /^\| web \| 100 \| 100 \| \+0\.0 \(noise\) \|/m)
   assert.match(r.stdout, /^\| api \| 100 \| 50 \| -50\.0 \|/m)
   assert.match(r.stdout, /Differences under 3 percentage points are noise/)
+  assert.match(r.stdout, /Builder profile: cloud\./)
   assert.match(r.stdout, /api-head-1 \(error_max_budget_usd\)/)
 })
 
@@ -276,9 +279,16 @@ echo '{"type":"result","subtype":"success","is_error":false,"total_cost_usd":0.7
 })
 
 test('evals f6 the release runs the harness comparison with a cost cap', () => {
-  const release = readFileSync(join(root, '../../.github/workflows/release.yml'), 'utf8')
+  const release = workflow('release.yml')
   assert.match(release, /harness\/run.sh/)
   assert.match(release, /max-cost-usd 100/)
   assert.match(release, /gh release upload/)
-  assert.equal(run('python3', ['-c', 'import yaml,sys; yaml.safe_load(open(sys.argv[1]))', join(root, '../../.github/workflows/release.yml')]).code, 0)
+  assert.ok(validYaml('release.yml'))
+})
+
+test('evals f5 harness builders get the same goal as real run builders', () => {
+  const skillGoal = readFileSync(join(root, 'skills/run/SKILL.md'), 'utf8').match(/^ {3}`(\/goal Done means: .*)`$/m)?.[1]
+  const harnessGoal = readFileSync(harness('run.sh'), 'utf8').match(/^ {2}goal="(.*)"$/m)?.[1]
+  assert.ok(skillGoal && harnessGoal)
+  assert.equal(harnessGoal.replaceAll('$id', '<id>').replace('at most 100 turns', 'at most <maxTurns> turns'), skillGoal)
 })

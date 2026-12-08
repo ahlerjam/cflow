@@ -1,1 +1,1 @@
-{"fixture": "cli", "version": "base", "ref": "slice--v0.13.1", "trial": 1, "e2e": {"passed": 2, "total": 2}, "hidden": {"passed": 2, "total": 4}, "costUsd": 1.20, "minutes": 6.0, "questions": 1, "changedLines": 80}
+{"fixture": "cli", "version": "base", "ref": "slice--v0.13.1", "trial": 1, "profile": "cloud", "e2e": {"passed": 2, "total": 2}, "hidden": {"passed": 2, "total": 4}, "costUsd": 1.20, "minutes": 6.0, "questions": 1, "changedLines": 80}

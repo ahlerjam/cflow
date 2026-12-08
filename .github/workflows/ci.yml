@@ -35,24 +35,6 @@ jobs:
             fi
           done
 
-      - name: Skill evals
-        if: github.event_name == 'pull_request'
-        # Scores are model-dependent; they are reported, not a merge gate. Exit 2 means the cost cap was hit.
-        continue-on-error: true
-        env:
-          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
-        run: |
-          if [ -z "$ANTHROPIC_API_KEY" ]; then
-            echo "::notice::ANTHROPIC_API_KEY is not available (pull request from a fork?), skill evals skipped"
-            exit 0
-          fi
-          for dir in plugins/*/; do
-            [ -d "$dir/evals" ] || continue
-            claude plugin eval "$dir" --trust-plugin --scaffold --concurrency 4 \
-              --model claude-sonnet-5-5 --judge-model claude-haiku-5-5 --max-cost-usd 20 \
-              --no-publish --report "$RUNNER_TEMP/$(basename "$dir")-eval.html"
-          done
-
       - name: Changed plugins have a new version
         if: github.event_name == 'pull_request'
         env:
@@ -73,3 +55,21 @@ jobs:
             fi
           done
           exit $fail
+
+      - name: Skill evals
+        if: github.event_name == 'pull_request'
+        # Scores are model-dependent; they are reported, not a merge gate. Exit 2 means the cost cap was hit.
+        continue-on-error: true
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+        run: |
+          if [ -z "$ANTHROPIC_API_KEY" ]; then
+            echo "::notice::ANTHROPIC_API_KEY is not available (pull request from a fork?), skill evals skipped"
+            exit 0
+          fi
+          for dir in plugins/*/; do
+            [ -d "$dir/evals" ] || continue
+            claude plugin eval "$dir" --trust-plugin --scaffold --concurrency 4 \
+              --model claude-sonnet-5-5 --judge-model claude-haiku-5-5 --max-cost-usd 20 \
+              --no-publish --report "$RUNNER_TEMP/$(basename "$dir")-eval.html"
+          done
