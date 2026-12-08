@@ -26,6 +26,7 @@ done
 [ -n "$base" ] && [ -n "$head" ] || usage
 case $trials in '' | *[!0-9]* | 0) usage ;; esac
 case $minutes in '' | *[!0-9]*) usage ;; esac
+LC_ALL=C awk -v c="$cap" 'BEGIN { exit !(c ~ /^[0-9]+(\.[0-9]+)?$/ && c > 0) }' || usage
 for f in $fixtures; do [ -d "$here/fixtures/$f" ] || { echo "run.sh: no fixture $f" >&2; exit 1; }; done
 for ref in "$base" "$head"; do
   git -C "$repo" rev-parse -q --verify "$ref^{commit}" >/dev/null || { echo "run.sh: unknown ref $ref" >&2; exit 1; }
@@ -70,8 +71,9 @@ while read -r f v ref t; do
     halted=1
     break
   fi
-  budget=$(awk -v c="$cap" -v s="$spent" -v n="$left" 'BEGIN { printf "%.2f", (c - s) / n }')
-  if awk -v b="$budget" 'BEGIN { exit !(b < 0.5) }'; then
+  # awk runs with LC_ALL=C: under de_DE it would write 4,00, which claude rejects as --max-budget-usd.
+  budget=$(LC_ALL=C awk -v c="$cap" -v s="$spent" -v n="$left" 'BEGIN { printf "%.2f", (c - s) / n }')
+  if LC_ALL=C awk -v b="$budget" 'BEGIN { exit !(b < 0.5) }'; then
     echo "run.sh: cost cap \$$cap reached after \$$spent, $left runs skipped" >&2
     halted=1
     break
@@ -114,7 +116,7 @@ while read -r f v ref t; do
     echo "$name: scoring failed, run left out of the report" >&2
     rm -f "$out/results/$name.json"
   fi
-  spent=$(awk -v s="$spent" -v c="$cost" 'BEGIN { printf "%.2f", s + c }')
+  spent=$(LC_ALL=C awk -v s="$spent" -v c="$cost" 'BEGIN { printf "%.2f", s + c }')
   echo "$name: total \$$spent" >&2
   left=$((left - 1))
 done <<EOF

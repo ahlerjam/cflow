@@ -312,3 +312,34 @@ exit ${rc}
     assert.match(r.out, new RegExp(`total cost \\$${total.replace('.', '\\.')}`), r.out)
   })
 }
+
+test('evals f5 the budget reaches the builder with a decimal point under a German locale', t => {
+  const d = tmp(t)
+  const bin = join(d, 'bin')
+  run('mkdir', ['-p', bin])
+  writeFileSync(join(bin, 'claude'), `#!/bin/sh
+printf '%s\\n' "$*" | grep -o -- '--max-budget-usd [^ ]*' >> '${d}/budgets'
+echo '{"type":"result","subtype":"success","is_error":false,"total_cost_usd":0.5}'
+`, { mode: 0o755 })
+  const r = run('sh', [harness('run.sh'), '--base', 'HEAD', '--head', 'HEAD', '--fixture', 'cli', '--trials', '1',
+    '--max-cost-usd', '8', '--out', join(d, 'out')],
+  { env: { ...gitEnv, LC_ALL: 'de_DE.UTF-8', PATH: `${bin}:${process.env.PATH}` } })
+  assert.equal(r.code, 0, r.out)
+  assert.equal(readFileSync(join(d, 'budgets'), 'utf8'), '--max-budget-usd 4.00\n--max-budget-usd 7.50\n')
+  assert.match(r.out, /total cost \$1\.00/)
+})
+
+test('evals f3 a cost cap that is not a positive number prints the usage line', () => {
+  for (const cap of ['x', '0', '-1', '1.2.3']) {
+    const r = run('sh', [harness('run.sh'), '--dry-run', '--base', 'HEAD', '--head', 'HEAD', '--max-cost-usd', cap])
+    assert.equal(r.code, 1, cap)
+    assert.match(r.out, /^usage: run\.sh /, cap)
+  }
+})
+
+test('evals f4 the report names a missing results folder', t => {
+  const missing = join(tmp(t), 'nope')
+  const r = run('node', [harness('report.mjs'), missing])
+  assert.equal(r.code, 1)
+  assert.equal(r.out, `report.mjs: no such folder: ${missing}\n`)
+})
