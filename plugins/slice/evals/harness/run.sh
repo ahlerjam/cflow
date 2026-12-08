@@ -125,15 +125,15 @@ while read -r f v ref t; do
       rm -f "$out/results/$name.json"
       skipped="${skipped:+$skipped, }$name"
       left=$((left - 1))
-      if [ "$v" = base ]; then idle_base=$((idle_base + 1)); idle=$idle_base; else idle_head=$((idle_head + 1)); idle=$idle_head; fi
-      if [ "$idle" -ge 2 ]; then
+      eval "idle_$v=\$((idle_$v + 1))"
+      if [ "$(eval "echo \$idle_$v")" -ge 2 ]; then
         echo "run.sh: two $v runs in a row made no model call, harness stopped" >&2
         halted=1
         break
       fi
       continue
     fi
-    if [ "$v" = base ]; then idle_base=0; else idle_head=0; fi
+    eval "idle_$v=0"
     cost=$(jq -r --argjson b "$budget" --argjson rc "$rc" \
       'if (.endedWithResult | not) or $rc == 124 or $rc >= 128 then [$b, .costUsd] | max else .costUsd end' \
       "$out/results/$name.json") || cost=$budget
@@ -154,10 +154,8 @@ if [ -z "$(ls "$out/results")" ]; then
   exit 2
 fi
 node "$here/report.mjs" "$out/results" > "$out/report.md"
-if [ -n "$skipped" ]; then
-  printf '\nLeft out, no model call: %s.\n' "$skipped" >> "$out/report.md"
-  halted=1
-fi
+[ -z "$skipped" ] || printf '\nLeft out, no model call: %s.\n' "$skipped" >> "$out/report.md"
 cat "$out/report.md"
 echo "report: $out/report.md, total cost \$$spent" >&2
-[ "$halted" = 0 ] || exit 2
+# Exit 2: the report is partial (a cap or the idle stop ended the runs early, or runs were left out).
+[ "$halted" = 0 ] && [ -z "$skipped" ] || exit 2

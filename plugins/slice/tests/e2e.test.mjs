@@ -240,15 +240,18 @@ test('evals f4 the report compares both versions per fixture', () => {
   assert.match(r.stdout, /api-head-1 \(error_max_budget_usd\)/)
 })
 
+// What claude prints when it starts and gets a model answer, and the answer it makes up itself for its own errors.
+const modelAnswer = `echo '{"type":"system","subtype":"init"}'
+echo '{"type":"assistant","message":{"model":"claude-test","content":[]}}'`
+const syntheticAnswer = `echo '{"type":"assistant","message":{"model":"<synthetic>","content":[]}}'`
+
 // Runs the harness on the cli fixture, one trial per version, $8 cap, with a fake claude made from script(dir) that
 // first prints claude's init line and a model answer unless modelCall is false.
 function harnessWithFakeClaude (t, script, env = {}, { modelCall = true, trials = 1 } = {}) {
   const d = tmp(t)
   const bin = join(d, 'bin')
   run('mkdir', ['-p', bin])
-  const init = modelCall
-    ? `echo '{"type":"system","subtype":"init"}'\necho '{"type":"assistant","message":{"model":"claude-test","content":[]}}'\n`
-    : ''
+  const init = modelCall ? `${modelAnswer}\n` : ''
   writeFileSync(join(bin, 'claude'), `#!/bin/sh\n${init}${script(d)}`, { mode: 0o755 })
   const out = join(d, 'out')
   const r = run('sh', [harness('run.sh'), '--base', 'HEAD', '--head', 'HEAD', '--fixture', 'cli', '--trials', String(trials),
@@ -354,12 +357,11 @@ exit 1
 test('evals f5 one run without a model call is left out, listed, and the harness goes on', t => {
   const { r } = harnessWithFakeClaude(t, d => `if [ ! -f '${d}/once' ]; then
   touch '${d}/once'
-  echo '{"type":"assistant","message":{"model":"<synthetic>","content":[]}}'
+  ${syntheticAnswer}
   echo '{"type":"result","subtype":"success","is_error":true,"total_cost_usd":0,"result":"API Error: Overloaded"}'
   exit 1
 fi
-echo '{"type":"system","subtype":"init"}'
-echo '{"type":"assistant","message":{"model":"claude-test","content":[]}}'
+${modelAnswer}
 echo '{"type":"result","subtype":"success","is_error":false,"total_cost_usd":0.5}'
 `, {}, { modelCall: false })
   assert.equal(r.code, 2, r.out)
@@ -393,7 +395,7 @@ test('evals f4 the report names a results path that is a file', t => {
 
 test('evals f5 a refused model is named when the harness stops', t => {
   const { r } = harnessWithFakeClaude(t, () => `echo '{"type":"system","subtype":"init"}'
-echo '{"type":"assistant","message":{"model":"<synthetic>","content":[]}}'
+${syntheticAnswer}
 echo '{"type":"result","subtype":"success","is_error":true,"total_cost_usd":0,"result":"There is an issue with the selected model (kein-modell)."}'
 exit 1
 `, {}, { modelCall: false })
@@ -413,8 +415,7 @@ test('evals f5 a version that never makes a model call stops the harness althoug
   const { r } = harnessWithFakeClaude(t, () => `case "$*" in
   */plugins/base/*) exit 1 ;;
 esac
-echo '{"type":"system","subtype":"init"}'
-echo '{"type":"assistant","message":{"model":"claude-test","content":[]}}'
+${modelAnswer}
 echo '{"type":"result","subtype":"success","is_error":false,"total_cost_usd":0.1}'
 `, {}, { modelCall: false, trials: 2 })
   assert.equal(r.code, 2, r.out)

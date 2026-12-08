@@ -150,3 +150,8 @@ The `total_cost_usd` of every `result` line in a `/goal` session is the session 
 - Last `/code-review medium 32027af..HEAD`: no finding breaks the cost cap or the spec (every run that costs money is
   charged). Applied only the wrong release comment on exit 2. Not applied: idle detection for runs that report a
   cost or hang until the time limit, a stop note in `report.md`, counter refactoring, more tests.
+- `/simplify` on 182dd98..HEAD (four agents); applied: per-version idle counter via `eval` on the fixed version word
+  instead of two copied if/else branches, left-out runs give exit 2 directly instead of reusing `halted`, the error
+  label as a small function, shared `modelAnswer`/`syntheticAnswer` lines in the tests. Not applied: bash arrays
+  (the script is POSIX sh), dropping the 0 $ check (the code review asked for it), stopping on the first idle run
+  (one passing API error must not end a release comparison).
