@@ -116,10 +116,10 @@ while read -r f v ref t; do
   cost=$budget
   if node "$here/score.mjs" "$here/fixtures/$f" "$work" "$out/runs/$name.jsonl" "$v" "$ref" "$t" \
     $(($(date +%s) - start)) "$profile" > "$out/results/$name.json"; then
-    # Without claude's init line and not stopped from outside, claude refused to start (a rejected argument, no
-    # login): no model call, and every further run would fail the same way.
-    if [ "$rc" != 124 ] && [ "$rc" -lt 128 ] && jq -e '.started == false' "$out/results/$name.json" >/dev/null; then
-      echo "$name: claude did not start, see $out/runs/$name.err; harness stopped" >&2
+    # Not stopped from outside and no model call: claude refused to work (a rejected argument, an unknown model, no
+    # login), and every further run would fail the same way.
+    if [ "$rc" != 124 ] && [ "$rc" -lt 128 ] && jq -e '.modelCalled == false' "$out/results/$name.json" >/dev/null; then
+      echo "$name: claude made no model call ($(jq -r '.error // "no init line"' "$out/results/$name.json")), see $out/runs/$name.err; harness stopped" >&2
       rm -f "$out/results/$name.json"
       halted=1
       break

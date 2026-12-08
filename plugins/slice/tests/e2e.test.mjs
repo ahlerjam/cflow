@@ -338,12 +338,12 @@ test('evals f4 the report names a missing results folder', t => {
   assert.equal(r.out, `report.mjs: not a folder: ${missing}\n`)
 })
 
-test('evals f5 a builder that never starts stops the harness without charge or report', t => {
+test('evals f5 a builder without init line stops the harness without charge or report', t => {
   const { out, r } = harnessWithFakeClaude(t, () => `echo "error: option '--max-budget-usd <amount>' argument '4,00' is invalid" >&2
 exit 1
 `, {}, { started: false })
   assert.equal(r.code, 2, r.out)
-  assert.match(r.out, /cli-base-1: claude did not start, see \S+cli-base-1\.err; harness stopped/)
+  assert.match(r.out, /cli-base-1: claude made no model call \(no result line\), see \S+cli-base-1\.err; harness stopped/)
   assert.match(r.out, /no run was scored, no report, total cost \$0/)
   assert.doesNotMatch(r.out, /cli-head-1/)
   assert.ok(!existsSync(join(out, 'report.md')))
@@ -369,4 +369,13 @@ test('evals f4 the report names a results path that is a file', t => {
   const r = run('node', [harness('report.mjs'), file])
   assert.equal(r.code, 1)
   assert.equal(r.out, `report.mjs: not a folder: ${file}\n`)
+})
+
+test('evals f5 a builder whose model call is refused stops the harness', t => {
+  const { r } = harnessWithFakeClaude(t, () => `echo '{"type":"result","subtype":"success","is_error":true,"total_cost_usd":0,"result":"There is an issue with the selected model (kein-modell)."}'
+exit 1
+`)
+  assert.equal(r.code, 2, r.out)
+  assert.match(r.out, /cli-base-1: claude made no model call \(There is an issue with the selected model \(kein-modell\)\.\)/)
+  assert.match(r.out, /total cost \$0/)
 })

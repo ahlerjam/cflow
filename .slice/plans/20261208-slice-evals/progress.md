@@ -128,3 +128,9 @@ The `total_cost_usd` of every `result` line in a `/goal` session is the session 
   would fail the same way; a builder killed before its init line is still charged its budget; the cap is checked
   against the planned runs (at least 0.50 $ each, also in `--dry-run`); `report.mjs` says "not a folder". Not applied:
   EACCES/ELOOP on the report path, `null` lines in the builder log, cent rounding.
+- Real runs on the final state, 2026-12-09, `LC_ALL=de_DE.UTF-8`: f5 step (budgets `4.00`/`6.79`, both builders
+  started and scored, report printed, total 2.05 $, exit 0). A real run with `--model kein-modell` showed that claude
+  prints its init line and then a 0 $ error result, so the harness did not stop and wrote a 0 % report. Fixed:
+  `modelCalled` is false without an init line or with an error result that cost nothing; such a run stops the
+  harness (exit 2, 0 $, no report, the error text in the message). Rerun with `kein-modell`: stopped after the first
+  run as intended. The real f5 logs rescored with the new `score.mjs`: `modelCalled` true, costs unchanged.
