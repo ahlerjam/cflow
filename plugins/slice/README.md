@@ -602,7 +602,8 @@ still loads, but the cases that need a set-up repo fail.
 Compare two versions with `sh plugins/slice/evals/harness/run.sh --base <ref> --head <ref>`; options `--fixture
 cli|web|api`, `--trials <n>` (3), `--max-cost-usd <usd>` (100), `--model <model>` (`sonnet`), `--out <dir>` and
 `--dry-run`, which lists the planned runs and calls no model. Each run builds the fixture's plan in a fresh repo with
-the slice skill of that version, then checks the result with the fixture's `hidden.json`: the plan's E2E steps and
+the slice skill of that version (with the sandboxed run profile where nested sandboxes work, else the cloud profile),
+then checks the result with the fixture's `hidden.json`: the plan's E2E steps and
 requirements the plan does not state. `report.mjs <results-dir>` writes the Markdown table: E2E steps passed, hidden
 requirements met, cost, minutes, questions to the person (`AskUserQuestion` calls and `Needs decision` entries) and
 changed lines per version. Differences under 3 percentage points count as noise. A later change can be measured
