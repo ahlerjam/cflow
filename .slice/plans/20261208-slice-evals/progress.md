@@ -82,3 +82,8 @@ The `total_cost_usd` of every `result` line in a `/goal` session is the session 
   harness), `RUNNER_TEMP` stays visible to builders (no untrusted input reaches them; see the security review), a
   missing eval result is a warning (the second review asked for that), scoring time is outside `--max-minutes`
   (60 minutes of margin to the job limit). Review ends here: the remaining remarks are speculative or style.
+- Fourth `/code-review medium b593916..HEAD` on the third fixes; applied the one finding that affects the cost cap:
+  a builder killed by `timeout -k` exits 137, which now also charges its whole budget (test for 124 and 137). Not
+  applied, as they concern balance or display of an already capped partial report or are speculative: fixture order
+  under a cap, head getting less time near the deadline, `-k 60` past the deadline, reused `--out` folders, a CI
+  summary for an eval JSON without aggregates. `/security-review` rerun on the final state: no findings.

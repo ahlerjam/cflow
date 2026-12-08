@@ -293,17 +293,17 @@ test('evals f5 harness builders get the same goal as real run builders', () => {
   assert.equal(harnessGoal.replaceAll('$id', '<id>').replace('at most 100 turns', 'at most <maxTurns> turns'), skillGoal)
 })
 
-test('evals f5 a builder stopped by the time limit is charged its whole budget', t => {
+for (const rc of [124, 137]) test(`evals f5 a builder stopped by the time limit (exit ${rc}) is charged its whole budget`, t => {
   const d = tmp(t)
   const bin = join(d, 'bin')
   run('mkdir', ['-p', bin])
   writeFileSync(join(bin, 'claude'), `#!/bin/sh
 echo '{"type":"result","subtype":"success","is_error":false,"total_cost_usd":0.1}'
-exit 124
+exit ${rc}
 `, { mode: 0o755 })
   const r = run('sh', [harness('run.sh'), '--base', 'HEAD', '--head', 'HEAD', '--fixture', 'cli', '--trials', '1',
     '--max-cost-usd', '8', '--out', join(d, 'out')], { env: { ...gitEnv, PATH: `${bin}:${process.env.PATH}` } })
   assert.equal(r.code, 0, r.out)
-  assert.match(r.out, /builder exited with 124 \(124: time limit\)/)
+  assert.match(r.out, new RegExp(`builder exited with ${rc} \\(124 or 137: time limit\\)`))
   assert.match(r.out, /total cost \$8\.00/)
 })
