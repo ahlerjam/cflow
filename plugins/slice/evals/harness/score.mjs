@@ -20,10 +20,10 @@ const messages = existsSync(log)
 const result = messages.findLast(m => m.type === 'result')
 // In a /goal session every turn ends with a result line; only a final one holds the session's whole cost.
 const endedWithResult = messages.at(-1)?.type === 'result'
-// No init line, or an error result that cost nothing: claude stopped before its first model call (a rejected
-// argument, an unknown model, no login).
-const modelCalled = messages.some(m => m.type === 'system' && m.subtype === 'init') &&
-  !(result?.is_error && !(result.total_cost_usd > 0))
+// A real model answer names its model; claude's own error messages (unknown model, API errors) say <synthetic>.
+const modelCalled = messages.some(m => m.type === 'assistant' && m.message?.model && m.message.model !== '<synthetic>')
+const errorText = (result?.subtype === 'success' && String(result.result ?? '').split('\n')[0].slice(0, 120)) || 'error'
+const error = !result ? 'no result line' : result.is_error ? (result.subtype === 'success' ? errorText : result.subtype ?? 'error') : undefined
 const asked = messages
   .filter(m => m.type === 'assistant')
   .flatMap(m => m.message?.content ?? [])
@@ -62,6 +62,5 @@ console.log(JSON.stringify({
   changedLines,
   endedWithResult,
   modelCalled,
-  ...(!result ? { error: 'no result line' } : {}),
-  ...(result?.is_error ? { error: result.subtype === 'success' ? String(result.result).split('\n')[0].slice(0, 120) : result.subtype } : {})
+  error
 }, null, 2))

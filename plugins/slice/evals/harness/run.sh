@@ -69,7 +69,7 @@ mkdir -p "$out/runs" "$out/results" "$out/plugins/base" "$out/plugins/head"
 git -C "$repo" archive "$base" plugins/slice ':(exclude)plugins/slice/evals' | tar -x -C "$out/plugins/base"
 git -C "$repo" archive "$head" plugins/slice ':(exclude)plugins/slice/evals' | tar -x -C "$out/plugins/head"
 
-spent=0 left=$total halted=0 deadline=$(($(date +%s) + minutes * 60))
+spent=0 left=$total halted=0 idle=0 deadline=$(($(date +%s) + minutes * 60))
 while read -r f v ref t; do
   name=$f-$v-$t work=$out/runs/$f-$v-$t plugin=$out/plugins/$v/plugins/slice id=harness-$f
   # 45 minutes per run at most, less when --max-minutes leaves less, so the report is written in time.
@@ -116,14 +116,21 @@ while read -r f v ref t; do
   cost=$budget
   if node "$here/score.mjs" "$here/fixtures/$f" "$work" "$out/runs/$name.jsonl" "$v" "$ref" "$t" \
     $(($(date +%s) - start)) "$profile" > "$out/results/$name.json"; then
-    # Not stopped from outside and no model call: claude refused to work (a rejected argument, an unknown model, no
-    # login), and every further run would fail the same way.
+    # Not stopped from outside and no model answer: nothing was spent and there is nothing to score. Twice in a row
+    # means claude cannot work here (a rejected argument, an unknown model, no login), not a passing API error.
     if [ "$rc" != 124 ] && [ "$rc" -lt 128 ] && jq -e '.modelCalled == false' "$out/results/$name.json" >/dev/null; then
-      echo "$name: claude made no model call ($(jq -r '.error // "no init line"' "$out/results/$name.json")), see $out/runs/$name.err; harness stopped" >&2
+      echo "$name: claude made no model call ($(jq -r '.error // "no error result"' "$out/results/$name.json")), run left out, see $out/runs/$name.err" >&2
       rm -f "$out/results/$name.json"
-      halted=1
-      break
+      idle=$((idle + 1))
+      left=$((left - 1))
+      if [ "$idle" -ge 2 ]; then
+        echo "run.sh: two runs in a row made no model call, harness stopped" >&2
+        halted=1
+        break
+      fi
+      continue
     fi
+    idle=0
     cost=$(jq -r --argjson b "$budget" --argjson rc "$rc" \
       'if (.endedWithResult | not) or $rc == 124 or $rc >= 128 then [$b, .costUsd] | max else .costUsd end' \
       "$out/results/$name.json") || cost=$budget

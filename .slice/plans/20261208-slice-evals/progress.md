@@ -134,3 +134,8 @@ The `total_cost_usd` of every `result` line in a `/goal` session is the session 
   `modelCalled` is false without an init line or with an error result that cost nothing; such a run stops the
   harness (exit 2, 0 $, no report, the error text in the message). Rerun with `kein-modell`: stopped after the first
   run as intended. The real f5 logs rescored with the new `score.mjs`: `modelCalled` true, costs unchanged.
+- `/code-review medium 182dd98..HEAD`: the 0 $ heuristic could not tell a refused start from a passing API error.
+  Now `modelCalled` means an assistant message with a real model id (claude's own errors carry `<synthetic>`, seen
+  in the real `kein-modell` log); a run without a model call costs 0 $ and is left out of the report, and two such
+  runs in a row stop the harness (exit 2). The error label is built in one expression. Real check: `kein-modell`
+  run left both runs out and stopped with 0 $; the real f5 logs still count as model calls with unchanged costs.
