@@ -101,27 +101,28 @@ while read -r f v ref t; do
     --permission-mode dontAsk --permission-prompts none --settings .claude/slice-run.json \
     --plugin-dir "$plugin" "$@" > "$out/runs/$name.jsonl" 2> "$out/runs/$name.err" < /dev/null) || rc=$?
   [ "$rc" = 0 ] || echo "$name: builder exited with $rc (124: time limit, 128+: killed), see $out/runs/$name.err" >&2
-  # A builder stopped from outside (time limit, signal) or without a result line may have spent more than it reports;
-  # count at least its whole budget so the cap still holds. Exit 1 with a result line (max turns, budget) is exact.
+  # A builder stopped from outside (time limit, signal) or that did not end right after a result line may have spent
+  # more than it reports; count at least its whole budget so the cap still holds.
   cost=$budget
   if node "$here/score.mjs" "$here/fixtures/$f" "$work" "$out/runs/$name.jsonl" "$v" "$ref" "$t" \
     $(($(date +%s) - start)) "$profile" > "$out/results/$name.json"; then
     cost=$(jq -r --argjson b "$budget" --argjson rc "$rc" \
-      'if .error == "no result line" or $rc == 124 or $rc >= 128 then [$b, .costUsd] | max else .costUsd end' \
+      'if (.endedWithResult | not) or $rc == 124 or $rc >= 128 then [$b, .costUsd] | max else .costUsd end' \
       "$out/results/$name.json") || cost=$budget
+    echo "$name: scored, results $out/results/$name.json" >&2
   else
     echo "$name: scoring failed, run left out of the report" >&2
     rm -f "$out/results/$name.json"
   fi
   spent=$(awk -v s="$spent" -v c="$cost" 'BEGIN { printf "%.2f", s + c }')
-  echo "$name: done, results $out/results/$name.json, total \$$spent" >&2
+  echo "$name: total \$$spent" >&2
   left=$((left - 1))
 done <<EOF
 $plan
 EOF
 
-if [ "$left" = "$total" ]; then
-  echo "run.sh: no run finished, no report" >&2
+if [ -z "$(ls "$out/results")" ]; then
+  echo "run.sh: no run was scored, no report, total cost \$$spent" >&2
   exit 2
 fi
 node "$here/report.mjs" "$out/results" > "$out/report.md"

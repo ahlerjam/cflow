@@ -95,3 +95,9 @@ The `total_cost_usd` of every `result` line in a `/goal` session is the session 
   budget and its reported cost, a normal error end (exit 1 with a result line: max turns, budget) its reported cost.
   A failed `score.mjs` or `jq` charges the budget and leaves the run out of the report instead of stopping the
   harness. Tests for 124, 137, 124 over budget and 1.
+- Seventh `/code-review medium e2eba9e..HEAD`; applied the two findings that touch the cap or the report: the
+  reported cost counts only when the result line is the log's last message (checked on the real f5 logs, both end
+  that way), so a crash after an intermediate result line in a `/goal` session is charged its budget; the report
+  guard looks at the results folder, so a harness whose every scoring failed exits 2 with the total cost. Kept: test
+  gaps for the scoring-failure branch, unequal trial counts after a scoring failure, exit codes 125-127. Review ends
+  here.

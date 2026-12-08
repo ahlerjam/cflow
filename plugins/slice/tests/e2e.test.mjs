@@ -294,17 +294,20 @@ test('evals f5 harness builders get the same goal as real run builders', () => {
 })
 
 // Budget per run with --max-cost-usd 8 and two runs: 4.00, then 8 minus what the first was charged.
-for (const [rc, cost, total] of [[124, 0.1, '8.00'], [137, 0.1, '8.00'], [124, 5, '10.00'], [1, 0.1, '0.20']]) {
-  test(`evals f5 a builder that exits ${rc} after reporting ${cost} $ is charged correctly`, t => {
+for (const [rc, cost, total, after = ''] of [[124, 0.1, '8.00'], [137, 0.1, '8.00'], [124, 5, '10.00'], [1, 0.1, '0.20'],
+  [1, 0.1, '8.00', '{"type":"assistant","message":{"content":[]}}']]) {
+  test(`evals f5 a builder that exits ${rc} after reporting ${cost} $${after && ' and going on'} is charged correctly`, t => {
     const d = tmp(t)
     const bin = join(d, 'bin')
     run('mkdir', ['-p', bin])
     writeFileSync(join(bin, 'claude'), `#!/bin/sh
 echo '{"type":"result","subtype":"error_max_turns","is_error":true,"total_cost_usd":${cost}}'
+echo '${after}'
 exit ${rc}
 `, { mode: 0o755 })
     const r = run('sh', [harness('run.sh'), '--base', 'HEAD', '--head', 'HEAD', '--fixture', 'cli', '--trials', '1',
       '--max-cost-usd', '8', '--out', join(d, 'out')], { env: { ...gitEnv, PATH: `${bin}:${process.env.PATH}` } })
+    assert.equal(r.code, 0, r.out)
     assert.match(r.out, new RegExp(`builder exited with ${rc} \\(124: time limit, 128\\+: killed\\)`))
     assert.match(r.out, new RegExp(`total cost \\$${total.replace('.', '\\.')}`), r.out)
   })
