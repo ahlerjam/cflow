@@ -4,24 +4,25 @@ import { readFileSync, existsSync } from 'node:fs'
 import { spawnSync } from 'node:child_process'
 import { basename, join } from 'node:path'
 
-const [fixtureDir, work, log, version, ref, trial, seconds, profile] = process.argv.slice(2)
-if (!profile) {
-  console.error('usage: score.mjs <fixture-dir> <work-dir> <builder.jsonl> <base|head> <ref> <trial> <seconds> <run|cloud>')
-  process.exit(1)
+// What the builder's stream-json log says, independent of the built repo: run.sh also needs it when scoring fails.
+function readLog (log) {
+  const messages = existsSync(log)
+    ? readFileSync(log, 'utf8').split('\n').flatMap(line => {
+      try { return [JSON.parse(line)] } catch { return [] }
+    })
+    : []
+  const result = messages.findLast(m => m.type === 'result')
+  return {
+    messages,
+    costUsd: result?.total_cost_usd ?? 0,
+    // In a /goal session every turn ends with a result line; only a final one holds the session's whole cost.
+    endedWithResult: messages.at(-1)?.type === 'result',
+    // A real model answer names its model; claude's own error messages (unknown model, API errors) say <synthetic>.
+    modelCalled: messages.some(m => m.type === 'assistant' && m.message?.model && m.message.model !== '<synthetic>'),
+    error: errorOf(result)
+  }
 }
 
-const git = (...args) => spawnSync('git', ['-C', work, ...args], { encoding: 'utf8' }).stdout
-
-const messages = existsSync(log)
-  ? readFileSync(log, 'utf8').split('\n').flatMap(line => {
-    try { return [JSON.parse(line)] } catch { return [] }
-  })
-  : []
-const result = messages.findLast(m => m.type === 'result')
-// In a /goal session every turn ends with a result line; only a final one holds the session's whole cost.
-const endedWithResult = messages.at(-1)?.type === 'result'
-// A real model answer names its model; claude's own error messages (unknown model, API errors) say <synthetic>.
-const modelCalled = messages.some(m => m.type === 'assistant' && m.message?.model && m.message.model !== '<synthetic>')
 function errorOf (r) {
   if (!r) return 'no result line'
   if (!r.is_error) return undefined
@@ -29,7 +30,23 @@ function errorOf (r) {
   if (r.subtype === 'success') return String(r.result ?? '').split('\n')[0].slice(0, 120) || 'error'
   return r.subtype ?? 'error'
 }
-const error = errorOf(result)
+
+if (process.argv[2] === '--log') {
+  const { messages, ...summary } = readLog(process.argv[3])
+  console.log(JSON.stringify(summary))
+  process.exit(0)
+}
+
+const [fixtureDir, work, log, version, ref, trial, seconds, profile] = process.argv.slice(2)
+if (!profile) {
+  console.error('usage: score.mjs <fixture-dir> <work-dir> <builder.jsonl> <base|head> <ref> <trial> <seconds> <run|cloud>')
+  console.error('       score.mjs --log <builder.jsonl>')
+  process.exit(1)
+}
+
+const git = (...args) => spawnSync('git', ['-C', work, ...args], { encoding: 'utf8' }).stdout
+
+const { messages, costUsd, endedWithResult, modelCalled, error } = readLog(log)
 const asked = messages
   .filter(m => m.type === 'assistant')
   .flatMap(m => m.message?.content ?? [])
@@ -62,7 +79,7 @@ console.log(JSON.stringify({
   profile,
   e2e: score(checks.e2e),
   hidden: score(checks.hidden),
-  costUsd: result?.total_cost_usd ?? 0,
+  costUsd,
   minutes: Number((Number(seconds) / 60).toFixed(1)),
   questions: asked + decisions,
   changedLines,

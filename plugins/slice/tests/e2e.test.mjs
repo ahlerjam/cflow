@@ -439,5 +439,6 @@ echo '{"type":"result","subtype":"success","is_error":false,"total_cost_usd":0.5
 `)
   assert.equal(r.code, 2, r.out)
   assert.match(r.out, /cli-base-1: scoring failed, run left out of the report/)
-  assert.match(r.out, /no run was scored, no report, total cost \$8\.00/)
+  assert.match(r.out, /cli-head-1: scoring failed, run left out of the report/)
+  assert.match(r.out, /no run was scored, no report, total cost \$1\.00/)
 })

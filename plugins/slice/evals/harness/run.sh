@@ -69,7 +69,7 @@ mkdir -p "$out/runs" "$out/results" "$out/plugins/base" "$out/plugins/head"
 git -C "$repo" archive "$base" plugins/slice ':(exclude)plugins/slice/evals' | tar -x -C "$out/plugins/base"
 git -C "$repo" archive "$head" plugins/slice ':(exclude)plugins/slice/evals' | tar -x -C "$out/plugins/head"
 
-spent=0 left=$total halted=0 started=0 idle_base=0 idle_head=0 skipped='' deadline=$(($(date +%s) + minutes * 60))
+spent=0 left=$total halted=0 idle_base=0 idle_head=0 skipped='' deadline=$(($(date +%s) + minutes * 60))
 while read -r f v ref t; do
   name=$f-$v-$t work=$out/runs/$f-$v-$t plugin=$out/plugins/$v/plugins/slice id=harness-$f
   # 45 minutes per run at most, less when --max-minutes leaves less, so the report is written in time.
@@ -87,7 +87,6 @@ while read -r f v ref t; do
     break
   fi
   echo "$name: building with slice $ref, budget \$$budget" >&2
-  started=$((started + 1))
 
   mkdir -p "$work/.claude" "$work/.slice/plans/$id"
   cp -R "$here/fixtures/$f/repo/." "$work/"
@@ -112,43 +111,35 @@ while read -r f v ref t; do
     --permission-mode dontAsk --permission-prompts none --settings .claude/slice-run.json \
     --plugin-dir "$plugin" "$@" > "$out/runs/$name.jsonl" 2> "$out/runs/$name.err" < /dev/null) || rc=$?
   [ "$rc" = 0 ] || echo "$name: builder exited with $rc (124: time limit, 128+: killed), see $out/runs/$name.err" >&2
+  # The log alone decides what the run cost and whether claude answered at all, so a failed scoring changes neither.
+  log=$(node "$here/score.mjs" --log "$out/runs/$name.jsonl")
+  # Not stopped from outside, no model answer and no cost: nothing was spent and there is nothing to score. Twice in a
+  # row for one version means claude cannot work with it (a rejected argument or plugin, an unknown model, no login),
+  # not a passing API error. Counted per version, since base and head runs alternate.
+  if [ "$rc" != 124 ] && [ "$rc" -lt 128 ] && echo "$log" | jq -e '.modelCalled == false and .costUsd == 0' >/dev/null; then
+    echo "$name: claude made no model call ($(echo "$log" | jq -r '.error // "no error result"')), run left out, see $out/runs/$name.err" >&2
+    skipped="${skipped:+$skipped, }$name (no model call)"
+    left=$((left - 1))
+    eval "idle_$v=\$((idle_$v + 1)); idle=\$idle_$v"
+    if [ "$idle" -ge 2 ]; then
+      echo "run.sh: two $v runs in a row made no model call, harness stopped, $left runs skipped" >&2
+      halted=1
+      break
+    fi
+    continue
+  fi
+  eval "idle_$v=0"
   # A builder stopped from outside (time limit, signal) or that did not end right after a result line may have spent
   # more than it reports; count at least its whole budget so the cap still holds.
-  cost=$budget
+  cost=$(echo "$log" | jq -r --argjson b "$budget" --argjson rc "$rc" \
+    'if (.endedWithResult | not) or $rc == 124 or $rc >= 128 then [$b, .costUsd] | max else .costUsd end')
   if node "$here/score.mjs" "$here/fixtures/$f" "$work" "$out/runs/$name.jsonl" "$v" "$ref" "$t" \
     $(($(date +%s) - start)) "$profile" > "$out/results/$name.json"; then
-    # Not stopped from outside, no model answer and no cost: nothing was spent and there is nothing to score. Twice in
-    # a row for one version means claude cannot work with it (a rejected argument or plugin, an unknown model, no
-    # login), not a passing API error. Counted per version, since base and head runs alternate.
-    if [ "$rc" != 124 ] && [ "$rc" -lt 128 ] &&
-      jq -e '.modelCalled == false and .costUsd == 0' "$out/results/$name.json" >/dev/null; then
-      echo "$name: claude made no model call ($(jq -r '.error // "no error result"' "$out/results/$name.json")), run left out, see $out/runs/$name.err" >&2
-      rm -f "$out/results/$name.json"
-      skipped="${skipped:+$skipped, }$name (no model call)"
-      left=$((left - 1))
-      eval "idle_$v=\$((idle_$v + 1)); idle=\$idle_$v"
-      if [ "$idle" -ge 2 ]; then
-        echo "run.sh: two $v runs in a row made no model call, harness stopped, $left runs skipped" >&2
-        halted=1
-        break
-      fi
-      continue
-    fi
-    eval "idle_$v=0"
-    cost=$(jq -r --argjson b "$budget" --argjson rc "$rc" \
-      'if (.endedWithResult | not) or $rc == 124 or $rc >= 128 then [$b, .costUsd] | max else .costUsd end' \
-      "$out/results/$name.json") || cost=$budget
     echo "$name: scored, results $out/results/$name.json" >&2
   else
     echo "$name: scoring failed, run left out of the report" >&2
     rm -f "$out/results/$name.json"
     skipped="${skipped:+$skipped, }$name (scoring failed)"
-    # Without a score, the log still tells whether claude got a real model answer (see modelCalled in score.mjs).
-    if grep '"type":"assistant"' "$out/runs/$name.jsonl" 2>/dev/null | grep -qv '"model":"<synthetic>"'; then
-      eval "idle_$v=0"
-    else
-      eval "idle_$v=\$((idle_$v + 1))"
-    fi
   fi
   spent=$(calc -v s="$spent" -v c="$cost" 'BEGIN { printf "%.2f", s + c }')
   echo "$name: total \$$spent" >&2
@@ -157,7 +148,7 @@ done <<EOF
 $plan
 EOF
 
-notrun=$(echo "$plan" | tail -n +$((started + 1)) | while read -r f v ref t; do printf '%s, ' "$f-$v-$t"; done)
+notrun=$(echo "$plan" | tail -n "$left" | while read -r f v ref t; do printf '%s, ' "$f-$v-$t"; done)
 notrun=${notrun%, }
 if [ -z "$(ls "$out/results")" ]; then
   echo "run.sh: no run was scored, no report, total cost \$$spent${notrun:+, not started: $notrun}" >&2

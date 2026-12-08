@@ -173,3 +173,7 @@ The `total_cost_usd` of every `result` line in a `/goal` session is the session 
   idle stop; runs never started because a cap or the idle stop ended the harness are named in `report.md`
   ("Not started (the harness stopped early): ...") and in the no-report message. Tests for the cost-cap stop, the
   idle stop and a failed scoring.
+- `/code-review medium 6f0e9b4..HEAD` found the idle logic split over two branches that decided differently. Now
+  one place: `score.mjs --log <jsonl>` reads only the builder log (cost, model call, final result line, error) with
+  the same definitions as the full scoring; `run.sh` decides idle runs and cost from it before scoring, so a failed
+  scoring changes neither, and idle runs are not scored at all. `notrun` comes from `left` (no second counter).
