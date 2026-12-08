@@ -242,7 +242,7 @@ test('evals f4 the report compares both versions per fixture', () => {
 
 // Runs the harness on the cli fixture, one trial per version, $8 cap, with a fake claude made from script(dir) that
 // first prints claude's init line and a model answer unless modelCall is false.
-function harnessWithFakeClaude (t, script, env = {}, { modelCall = true } = {}) {
+function harnessWithFakeClaude (t, script, env = {}, { modelCall = true, trials = 1 } = {}) {
   const d = tmp(t)
   const bin = join(d, 'bin')
   run('mkdir', ['-p', bin])
@@ -251,8 +251,8 @@ function harnessWithFakeClaude (t, script, env = {}, { modelCall = true } = {}) 
     : ''
   writeFileSync(join(bin, 'claude'), `#!/bin/sh\n${init}${script(d)}`, { mode: 0o755 })
   const out = join(d, 'out')
-  const r = run('sh', [harness('run.sh'), '--base', 'HEAD', '--head', 'HEAD', '--fixture', 'cli', '--trials', '1',
-    '--max-cost-usd', '8', '--out', out], { env: { ...gitEnv, ...env, PATH: `${bin}:${process.env.PATH}` } })
+  const r = run('sh', [harness('run.sh'), '--base', 'HEAD', '--head', 'HEAD', '--fixture', 'cli', '--trials', String(trials),
+    '--max-cost-usd', String(8 * trials), '--out', out], { env: { ...gitEnv, ...env, PATH: `${bin}:${process.env.PATH}` } })
   return { d, out, r }
 }
 
@@ -340,18 +340,18 @@ test('evals f4 the report names a missing results folder', t => {
   assert.equal(r.out, `report.mjs: not a folder: ${missing}\n`)
 })
 
-test('evals f5 two runs in a row without a model call stop the harness without charge or report', t => {
+test('evals f5 runs without a model call leave no charge and no report', t => {
   const { out, r } = harnessWithFakeClaude(t, () => `echo "error: option '--max-budget-usd <amount>' argument '4,00' is invalid" >&2
 exit 1
 `, {}, { modelCall: false })
   assert.equal(r.code, 2, r.out)
   assert.match(r.out, /cli-base-1: claude made no model call \(no result line\), run left out/)
-  assert.match(r.out, /two runs in a row made no model call, harness stopped/)
+  assert.match(r.out, /cli-head-1: claude made no model call \(no result line\), run left out/)
   assert.match(r.out, /no run was scored, no report, total cost \$0/)
   assert.ok(!existsSync(join(out, 'report.md')))
 })
 
-test('evals f5 one run without a model call is left out and the harness goes on', t => {
+test('evals f5 one run without a model call is left out, listed, and the harness goes on', t => {
   const { r } = harnessWithFakeClaude(t, d => `if [ ! -f '${d}/once' ]; then
   touch '${d}/once'
   echo '{"type":"assistant","message":{"model":"<synthetic>","content":[]}}'
@@ -362,9 +362,10 @@ echo '{"type":"system","subtype":"init"}'
 echo '{"type":"assistant","message":{"model":"claude-test","content":[]}}'
 echo '{"type":"result","subtype":"success","is_error":false,"total_cost_usd":0.5}'
 `, {}, { modelCall: false })
-  assert.equal(r.code, 0, r.out)
+  assert.equal(r.code, 2, r.out)
   assert.match(r.out, /cli-base-1: claude made no model call \(API Error: Overloaded\), run left out/)
   assert.match(r.out, /^\| cli \| - \| 0 \| - \|/m)
+  assert.match(r.out, /^Left out, no model call: cli-base-1\.$/m)
   assert.match(r.out, /total cost \$0\.50/)
 })
 
@@ -399,4 +400,25 @@ exit 1
   assert.equal(r.code, 2, r.out)
   assert.match(r.out, /cli-base-1: claude made no model call \(There is an issue with the selected model \(kein-modell\)\.\)/)
   assert.match(r.out, /total cost \$0/)
+})
+
+test('evals f5 a run that reports a cost without a model answer is still charged', t => {
+  const { r } = harnessWithFakeClaude(t, () => `echo '{"type":"result","subtype":"success","is_error":true,"total_cost_usd":1.2}'
+exit 1
+`, {}, { modelCall: false })
+  assert.match(r.out, /total cost \$2\.40/)
+})
+
+test('evals f5 a version that never makes a model call stops the harness although the other works', t => {
+  const { r } = harnessWithFakeClaude(t, () => `case "$*" in
+  */plugins/base/*) exit 1 ;;
+esac
+echo '{"type":"system","subtype":"init"}'
+echo '{"type":"assistant","message":{"model":"claude-test","content":[]}}'
+echo '{"type":"result","subtype":"success","is_error":false,"total_cost_usd":0.1}'
+`, {}, { modelCall: false, trials: 2 })
+  assert.equal(r.code, 2, r.out)
+  assert.match(r.out, /cli-head-1: scored/)
+  assert.match(r.out, /cli-base-2: claude made no model call .*\n.*two base runs in a row made no model call, harness stopped/)
+  assert.doesNotMatch(r.out, /cli-head-2/)
 })

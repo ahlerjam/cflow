@@ -139,3 +139,8 @@ The `total_cost_usd` of every `result` line in a `/goal` session is the session 
   in the real `kein-modell` log); a run without a model call costs 0 $ and is left out of the report, and two such
   runs in a row stop the harness (exit 2). The error label is built in one expression. Real check: `kein-modell`
   run left both runs out and stopped with 0 $; the real f5 logs still count as model calls with unchanged costs.
+- `/code-review medium ca8f870..HEAD`; applied: a run counts as "no model call" only when it also reports 0 $ (a
+  reported cost is charged); the two-in-a-row stop counts per version, since base and head alternate and a broken
+  base plugin would otherwise never stop the harness; left-out runs are listed in `report.md` and make the exit 2;
+  tests for these. Not applied: scoring skipped for idle runs, merged jq calls, budget redistribution after an idle
+  run (no money was spent).

@@ -69,7 +69,7 @@ mkdir -p "$out/runs" "$out/results" "$out/plugins/base" "$out/plugins/head"
 git -C "$repo" archive "$base" plugins/slice ':(exclude)plugins/slice/evals' | tar -x -C "$out/plugins/base"
 git -C "$repo" archive "$head" plugins/slice ':(exclude)plugins/slice/evals' | tar -x -C "$out/plugins/head"
 
-spent=0 left=$total halted=0 idle=0 deadline=$(($(date +%s) + minutes * 60))
+spent=0 left=$total halted=0 idle_base=0 idle_head=0 skipped='' deadline=$(($(date +%s) + minutes * 60))
 while read -r f v ref t; do
   name=$f-$v-$t work=$out/runs/$f-$v-$t plugin=$out/plugins/$v/plugins/slice id=harness-$f
   # 45 minutes per run at most, less when --max-minutes leaves less, so the report is written in time.
@@ -116,21 +116,24 @@ while read -r f v ref t; do
   cost=$budget
   if node "$here/score.mjs" "$here/fixtures/$f" "$work" "$out/runs/$name.jsonl" "$v" "$ref" "$t" \
     $(($(date +%s) - start)) "$profile" > "$out/results/$name.json"; then
-    # Not stopped from outside and no model answer: nothing was spent and there is nothing to score. Twice in a row
-    # means claude cannot work here (a rejected argument, an unknown model, no login), not a passing API error.
-    if [ "$rc" != 124 ] && [ "$rc" -lt 128 ] && jq -e '.modelCalled == false' "$out/results/$name.json" >/dev/null; then
+    # Not stopped from outside, no model answer and no cost: nothing was spent and there is nothing to score. Twice in
+    # a row for one version means claude cannot work with it (a rejected argument or plugin, an unknown model, no
+    # login), not a passing API error. Counted per version, since base and head runs alternate.
+    if [ "$rc" != 124 ] && [ "$rc" -lt 128 ] &&
+      jq -e '.modelCalled == false and .costUsd == 0' "$out/results/$name.json" >/dev/null; then
       echo "$name: claude made no model call ($(jq -r '.error // "no error result"' "$out/results/$name.json")), run left out, see $out/runs/$name.err" >&2
       rm -f "$out/results/$name.json"
-      idle=$((idle + 1))
+      skipped="${skipped:+$skipped, }$name"
       left=$((left - 1))
+      if [ "$v" = base ]; then idle_base=$((idle_base + 1)); idle=$idle_base; else idle_head=$((idle_head + 1)); idle=$idle_head; fi
       if [ "$idle" -ge 2 ]; then
-        echo "run.sh: two runs in a row made no model call, harness stopped" >&2
+        echo "run.sh: two $v runs in a row made no model call, harness stopped" >&2
         halted=1
         break
       fi
       continue
     fi
-    idle=0
+    if [ "$v" = base ]; then idle_base=0; else idle_head=0; fi
     cost=$(jq -r --argjson b "$budget" --argjson rc "$rc" \
       'if (.endedWithResult | not) or $rc == 124 or $rc >= 128 then [$b, .costUsd] | max else .costUsd end' \
       "$out/results/$name.json") || cost=$budget
@@ -151,6 +154,10 @@ if [ -z "$(ls "$out/results")" ]; then
   exit 2
 fi
 node "$here/report.mjs" "$out/results" > "$out/report.md"
+if [ -n "$skipped" ]; then
+  printf '\nLeft out, no model call: %s.\n' "$skipped" >> "$out/report.md"
+  halted=1
+fi
 cat "$out/report.md"
 echo "report: $out/report.md, total cost \$$spent" >&2
 [ "$halted" = 0 ] || exit 2
