@@ -1,1 +1,5 @@
-{"state": "parked", "builderModel": "opus", "builderAdvisor": "opus", "dependsOn": ["20261208-slice-stand-sicherheit"]}
+{
+  "state": "parked",
+  "builderModel": "opus",
+  "builderAdvisor": "opus"
+}
