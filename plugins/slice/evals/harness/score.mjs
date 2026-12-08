@@ -20,6 +20,8 @@ const messages = existsSync(log)
 const result = messages.findLast(m => m.type === 'result')
 // In a /goal session every turn ends with a result line; only a final one holds the session's whole cost.
 const endedWithResult = messages.at(-1)?.type === 'result'
+// Without an init line claude stopped before its first model call (for example on a rejected argument).
+const started = messages.some(m => m.type === 'system' && m.subtype === 'init')
 const asked = messages
   .filter(m => m.type === 'assistant')
   .flatMap(m => m.message?.content ?? [])
@@ -57,5 +59,6 @@ console.log(JSON.stringify({
   questions: asked + decisions,
   changedLines,
   endedWithResult,
+  started,
   ...(result?.is_error || !result ? { error: result?.subtype ?? 'no result line' } : {})
 }, null, 2))

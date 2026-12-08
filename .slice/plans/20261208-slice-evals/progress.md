@@ -117,3 +117,9 @@ The `total_cost_usd` of every `result` line in a `/goal` session is the session 
 - `/simplify` on 6d60807..HEAD (four agents): one `calc()` wrapper for all awk money arithmetic (any later awk call
   gets the C locale too, builders keep the person's locale), one `harnessWithFakeClaude` test helper instead of three
   copies. Not applied: a helper for the two usage-line assertions (two lines saved).
+- `/code-review medium 6d60807..HEAD`; applied: a builder without claude's init line (stopped before any model call,
+  e.g. on a rejected argument, as in the failed acceptance) is charged 0 $; a cap below 0.50 $ prints the usage line
+  (no run could start); `report.mjs` also names a path that is a file. Not applied: skipping the German-locale test
+  where `de_DE.UTF-8` is not generated (it is here; CI does not run these tests), cent rounding of per-run budgets,
+  `.5`/`5.` cap spellings. `/security-review` not needed for this diff: no sign-in, secrets, network input or user
+  submissions, only locale, CLI argument checks and error messages.

@@ -1,5 +1,5 @@
 // Turns the result files of run.sh into a Markdown comparison of the base and head slice versions.
-import { existsSync, readFileSync, readdirSync } from 'node:fs'
+import { readFileSync, readdirSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 
 const NOISE_PP = 3
@@ -10,7 +10,7 @@ if (!dir) {
   process.exit(1)
 }
 
-if (!existsSync(dir)) {
+if (!statSync(dir, { throwIfNoEntry: false })?.isDirectory()) {
   console.error(`report.mjs: no such folder: ${dir}`)
   process.exit(1)
 }

@@ -240,12 +240,14 @@ test('evals f4 the report compares both versions per fixture', () => {
   assert.match(r.stdout, /api-head-1 \(error_max_budget_usd\)/)
 })
 
-// Runs the harness on the cli fixture, one trial per version, $8 cap, with a fake claude made from script(dir).
-function harnessWithFakeClaude (t, script, env = {}) {
+// Runs the harness on the cli fixture, one trial per version, $8 cap, with a fake claude made from script(dir) that
+// first prints claude's init line unless started is false.
+function harnessWithFakeClaude (t, script, env = {}, { started = true } = {}) {
   const d = tmp(t)
   const bin = join(d, 'bin')
   run('mkdir', ['-p', bin])
-  writeFileSync(join(bin, 'claude'), `#!/bin/sh\n${script(d)}`, { mode: 0o755 })
+  const init = started ? `echo '{"type":"system","subtype":"init"}'\n` : ''
+  writeFileSync(join(bin, 'claude'), `#!/bin/sh\n${init}${script(d)}`, { mode: 0o755 })
   const out = join(d, 'out')
   const r = run('sh', [harness('run.sh'), '--base', 'HEAD', '--head', 'HEAD', '--fixture', 'cli', '--trials', '1',
     '--max-cost-usd', '8', '--out', out], { env: { ...gitEnv, ...env, PATH: `${bin}:${process.env.PATH}` } })
@@ -334,4 +336,25 @@ test('evals f4 the report names a missing results folder', t => {
   const r = run('node', [harness('report.mjs'), missing])
   assert.equal(r.code, 1)
   assert.equal(r.out, `report.mjs: no such folder: ${missing}\n`)
+})
+
+test('evals f5 a builder that never starts is charged nothing', t => {
+  const { r } = harnessWithFakeClaude(t, () => `echo "error: option '--max-budget-usd <amount>' argument '4,00' is invalid" >&2
+exit 1
+`, {}, { started: false })
+  assert.match(r.out, /total cost \$0\.00/)
+})
+
+test('evals f3 a cost cap below 0.50 $ prints the usage line', () => {
+  const r = run('sh', [harness('run.sh'), '--dry-run', '--base', 'HEAD', '--head', 'HEAD', '--max-cost-usd', '0.3'])
+  assert.equal(r.code, 1)
+  assert.match(r.out, /^usage: run\.sh /)
+})
+
+test('evals f4 the report names a results path that is a file', t => {
+  const file = join(tmp(t), 'results.json')
+  writeFileSync(file, '{}')
+  const r = run('node', [harness('report.mjs'), file])
+  assert.equal(r.code, 1)
+  assert.equal(r.out, `report.mjs: no such folder: ${file}\n`)
 })

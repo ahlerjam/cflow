@@ -30,7 +30,8 @@ done
 [ -n "$base" ] && [ -n "$head" ] || usage
 case $trials in '' | *[!0-9]* | 0) usage ;; esac
 case $minutes in '' | *[!0-9]*) usage ;; esac
-calc -v c="$cap" 'BEGIN { exit !(c ~ /^[0-9]+(\.[0-9]+)?$/ && c > 0) }' || usage
+# Below 0.50 $ no run can start (see the budget check in the loop).
+calc -v c="$cap" 'BEGIN { exit !(c ~ /^[0-9]+(\.[0-9]+)?$/ && c >= 0.5) }' || usage
 for f in $fixtures; do [ -d "$here/fixtures/$f" ] || { echo "run.sh: no fixture $f" >&2; exit 1; }; done
 for ref in "$base" "$head"; do
   git -C "$repo" rev-parse -q --verify "$ref^{commit}" >/dev/null || { echo "run.sh: unknown ref $ref" >&2; exit 1; }
@@ -112,7 +113,7 @@ while read -r f v ref t; do
   if node "$here/score.mjs" "$here/fixtures/$f" "$work" "$out/runs/$name.jsonl" "$v" "$ref" "$t" \
     $(($(date +%s) - start)) "$profile" > "$out/results/$name.json"; then
     cost=$(jq -r --argjson b "$budget" --argjson rc "$rc" \
-      'if (.endedWithResult | not) or $rc == 124 or $rc >= 128 then [$b, .costUsd] | max else .costUsd end' \
+      'if .started == false then 0 elif (.endedWithResult | not) or $rc == 124 or $rc >= 128 then [$b, .costUsd] | max else .costUsd end' \
       "$out/results/$name.json") || cost=$budget
     echo "$name: scored, results $out/results/$name.json" >&2
   else
