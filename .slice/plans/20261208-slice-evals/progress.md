@@ -177,3 +177,8 @@ The `total_cost_usd` of every `result` line in a `/goal` session is the session 
   one place: `score.mjs --log <jsonl>` reads only the builder log (cost, model call, final result line, error) with
   the same definitions as the full scoring; `run.sh` decides idle runs and cost from it before scoring, so a failed
   scoring changes neither, and idle runs are not scored at all. `notrun` comes from `left` (no second counter).
+- `/code-review medium 35777fd..HEAD`; applied its root suggestion: `score.mjs --charge <log> <budget> <rc>` makes
+  the whole decision in JS and prints one plain line (`idle|run <cost> <error>`), so no JSON passes through `echo`
+  (dash changed backslashes) and no jq can abort the loop; a missing or unreadable log makes the call fail and the
+  run costs its whole budget. Test with backslashes and a tab in the error text. Not applied: parsing the log once
+  instead of twice per run.

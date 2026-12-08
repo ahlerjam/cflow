@@ -442,3 +442,12 @@ echo '{"type":"result","subtype":"success","is_error":false,"total_cost_usd":0.5
   assert.match(r.out, /cli-head-1: scoring failed, run left out of the report/)
   assert.match(r.out, /no run was scored, no report, total cost \$1\.00/)
 })
+
+test('evals f5 an error text with backslashes and tabs does not break the harness', t => {
+  const { r } = harnessWithFakeClaude(t, () => `printf '%s\\n' '{"type":"result","subtype":"success","is_error":true,"total_cost_usd":0,"result":"bad path C:\\\\\\\\x\\\\tend\\\\\\\\"}'
+exit 1
+`, {}, { modelCall: false })
+  assert.equal(r.code, 2, r.out)
+  assert.match(r.out, /cli-base-1: claude made no model call \(bad path C:\\x\tend\\\), run left out/)
+  assert.match(r.out, /no run was scored, no report, total cost \$0/)
+})

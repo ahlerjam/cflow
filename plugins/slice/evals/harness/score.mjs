@@ -4,7 +4,7 @@ import { readFileSync, existsSync } from 'node:fs'
 import { spawnSync } from 'node:child_process'
 import { basename, join } from 'node:path'
 
-// What the builder's stream-json log says, independent of the built repo: run.sh also needs it when scoring fails.
+// What the builder's stream-json log says, independent of the built repo.
 function readLog (log) {
   const messages = existsSync(log)
     ? readFileSync(log, 'utf8').split('\n').flatMap(line => {
@@ -31,16 +31,27 @@ function errorOf (r) {
   return r.subtype ?? 'error'
 }
 
-if (process.argv[2] === '--log') {
-  const { messages, ...summary } = readLog(process.argv[3])
-  console.log(JSON.stringify(summary))
+// --charge prints one line for run.sh: "idle 0.00 <error>" for a run that made no model call and cost nothing (left
+// out of the report), else "run <cost> <error>". A builder stopped from outside (time limit 124, signal 128+) or one
+// that did not end right after a result line may have spent more than it reports, so it costs at least its budget.
+if (process.argv[2] === '--charge') {
+  const [log, budget, rc] = [process.argv[3], Number(process.argv[4]), Number(process.argv[5])]
+  if (!existsSync(log) || Number.isNaN(budget) || Number.isNaN(rc)) {
+    console.error('usage: score.mjs --charge <builder.jsonl> <budget> <exit-code>')
+    process.exit(1)
+  }
+  const { costUsd, endedWithResult, modelCalled, error } = readLog(log)
+  const stopped = rc === 124 || rc >= 128
+  const idle = !stopped && !modelCalled && costUsd === 0
+  const cost = idle ? 0 : stopped || !endedWithResult ? Math.max(budget, costUsd) : costUsd
+  console.log(`${idle ? 'idle' : 'run'} ${cost.toFixed(2)} ${error ?? ''}`.trimEnd())
   process.exit(0)
 }
 
 const [fixtureDir, work, log, version, ref, trial, seconds, profile] = process.argv.slice(2)
 if (!profile) {
   console.error('usage: score.mjs <fixture-dir> <work-dir> <builder.jsonl> <base|head> <ref> <trial> <seconds> <run|cloud>')
-  console.error('       score.mjs --log <builder.jsonl>')
+  console.error('       score.mjs --charge <builder.jsonl> <budget> <exit-code>')
   process.exit(1)
 }
 
