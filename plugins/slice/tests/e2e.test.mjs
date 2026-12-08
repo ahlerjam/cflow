@@ -240,12 +240,20 @@ test('evals f4 the report compares both versions per fixture', () => {
   assert.match(r.stdout, /api-head-1 \(error_max_budget_usd\)/)
 })
 
-test('evals f5 a harness run builds, scores and reports each version (fake builder)', t => {
+// Runs the harness on the cli fixture, one trial per version, $8 cap, with a fake claude made from script(dir).
+function harnessWithFakeClaude (t, script, env = {}) {
   const d = tmp(t)
   const bin = join(d, 'bin')
   run('mkdir', ['-p', bin])
-  writeFileSync(join(bin, 'claude'), `#!/bin/sh
-printf '%s\\n' "$SLICE_RUN $SLICE_PLAN $*" >> '${d}/calls'
+  writeFileSync(join(bin, 'claude'), `#!/bin/sh\n${script(d)}`, { mode: 0o755 })
+  const out = join(d, 'out')
+  const r = run('sh', [harness('run.sh'), '--base', 'HEAD', '--head', 'HEAD', '--fixture', 'cli', '--trials', '1',
+    '--max-cost-usd', '8', '--out', out], { env: { ...gitEnv, ...env, PATH: `${bin}:${process.env.PATH}` } })
+  return { d, out, r }
+}
+
+test('evals f5 a harness run builds, scores and reports each version (fake builder)', t => {
+  const { d, out, r } = harnessWithFakeClaude(t, d => `printf '%s\\n' "$SLICE_RUN $SLICE_PLAN $*" >> '${d}/calls'
 cat > count.mjs <<'JS'
 import { readFileSync } from 'node:fs'
 const file = process.argv[2]
@@ -259,10 +267,7 @@ try {
 JS
 echo '{"type":"assistant","message":{"content":[{"type":"tool_use","name":"AskUserQuestion","input":{}}]}}'
 echo '{"type":"result","subtype":"success","is_error":false,"total_cost_usd":0.75}'
-`, { mode: 0o755 })
-  const out = join(d, 'out')
-  const r = run('sh', [harness('run.sh'), '--base', 'HEAD', '--head', 'HEAD', '--fixture', 'cli', '--trials', '1',
-    '--max-cost-usd', '8', '--out', out], { env: { ...gitEnv, PATH: `${bin}:${process.env.PATH}` } })
+`)
   assert.equal(r.code, 0, r.out)
   const calls = readFileSync(join(d, 'calls'), 'utf8').trim().split('\n')
   assert.equal(calls.length, 2)
@@ -297,16 +302,10 @@ test('evals f5 harness builders get the same goal as real run builders', () => {
 for (const [rc, cost, total, after = ''] of [[124, 0.1, '8.00'], [137, 0.1, '8.00'], [124, 5, '10.00'], [1, 0.1, '0.20'],
   [1, 0.1, '8.00', '{"type":"assistant","message":{"content":[]}}']]) {
   test(`evals f5 a builder that exits ${rc} after reporting ${cost} $${after && ' and going on'} is charged correctly`, t => {
-    const d = tmp(t)
-    const bin = join(d, 'bin')
-    run('mkdir', ['-p', bin])
-    writeFileSync(join(bin, 'claude'), `#!/bin/sh
-echo '{"type":"result","subtype":"error_max_turns","is_error":true,"total_cost_usd":${cost}}'
+    const { r } = harnessWithFakeClaude(t, () => `echo '{"type":"result","subtype":"error_max_turns","is_error":true,"total_cost_usd":${cost}}'
 echo '${after}'
 exit ${rc}
-`, { mode: 0o755 })
-    const r = run('sh', [harness('run.sh'), '--base', 'HEAD', '--head', 'HEAD', '--fixture', 'cli', '--trials', '1',
-      '--max-cost-usd', '8', '--out', join(d, 'out')], { env: { ...gitEnv, PATH: `${bin}:${process.env.PATH}` } })
+`)
     assert.equal(r.code, 0, r.out)
     assert.match(r.out, new RegExp(`builder exited with ${rc} \\(124: time limit, 128\\+: killed\\)`))
     assert.match(r.out, new RegExp(`total cost \\$${total.replace('.', '\\.')}`), r.out)
@@ -314,16 +313,9 @@ exit ${rc}
 }
 
 test('evals f5 the budget reaches the builder with a decimal point under a German locale', t => {
-  const d = tmp(t)
-  const bin = join(d, 'bin')
-  run('mkdir', ['-p', bin])
-  writeFileSync(join(bin, 'claude'), `#!/bin/sh
-printf '%s\\n' "$*" | grep -o -- '--max-budget-usd [^ ]*' >> '${d}/budgets'
+  const { d, r } = harnessWithFakeClaude(t, d => `printf '%s\\n' "$*" | grep -o -- '--max-budget-usd [^ ]*' >> '${d}/budgets'
 echo '{"type":"result","subtype":"success","is_error":false,"total_cost_usd":0.5}'
-`, { mode: 0o755 })
-  const r = run('sh', [harness('run.sh'), '--base', 'HEAD', '--head', 'HEAD', '--fixture', 'cli', '--trials', '1',
-    '--max-cost-usd', '8', '--out', join(d, 'out')],
-  { env: { ...gitEnv, LC_ALL: 'de_DE.UTF-8', PATH: `${bin}:${process.env.PATH}` } })
+`, { LC_ALL: 'de_DE.UTF-8' })
   assert.equal(r.code, 0, r.out)
   assert.equal(readFileSync(join(d, 'budgets'), 'utf8'), '--max-budget-usd 4.00\n--max-budget-usd 7.50\n')
   assert.match(r.out, /total cost \$1\.00/)

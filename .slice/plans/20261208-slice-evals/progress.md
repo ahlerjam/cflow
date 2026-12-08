@@ -114,3 +114,6 @@ The `total_cost_usd` of every `result` line in a `/goal` session is the session 
   throwing. Tests: budget under `de_DE.UTF-8`, invalid caps, missing report folder.
 - Real f5 run again under `LC_ALL=de_DE.UTF-8`: budgets `4.00` and `7.04` reached the builders, both started and
   were scored, report printed, total 1.71 $, exit 0. f5 set to true again.
+- `/simplify` on 6d60807..HEAD (four agents): one `calc()` wrapper for all awk money arithmetic (any later awk call
+  gets the C locale too, builders keep the person's locale), one `harnessWithFakeClaude` test helper instead of three
+  copies. Not applied: a helper for the two usage-line assertions (two lines saved).
