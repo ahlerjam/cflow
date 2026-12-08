@@ -43,12 +43,35 @@ The `total_cost_usd` of every `result` line in a `/goal` session is the session 
 ## Review
 - Finish steps ran on `ea6c6b8..HEAD` (this plan's commits). The skill's base, the parent of the plan commit
   (81c3638), also holds the already reviewed stand-sicherheit work.
-- `/simplify` skipped: shared scaffold scripts (the eval runner gives each case only its own folder), parallel harness
-  runs (fixed ports in the API fixture, budget per run), skipping evals for unchanged plugins (the spec says every
-  PR), merging stdout and stderr in JS (`exec 2>&1` keeps their order, which the checks need).
-- `/code-review` kept as is: the f1 E2E test runs a real eval (about 0.07 $, 3 minutes, needs a logged-in Claude
-  Code) inside `node --test`, so `testCommand` costs that much per run; the skill does not allow skipping the E2E
-  test of a passing feature.
+- `/simplify` ran (four review agents: reuse, simplification, efficiency, altitude); fixes in 238eb05: flat argument
+  parsing and one run list in `run.sh`, awk/jq instead of `node -e`, git identity via env, builder profile recorded in
+  results and report, a test that keeps the harness goal equal to the run skill's, workflow helpers in the tests, the
+  eval step after the version check. Findings not applied: shared scaffold scripts (the eval runner gives each case
+  only its own folder), parallel harness runs (fixed ports in the API fixture, budget per run), skipping evals for
+  unchanged plugins (the spec says every PR), merging stdout and stderr in JS (`exec 2>&1` keeps their order, which
+  the checks need). E2E rerun afterwards: 20 pass, 1 skipped.
+- `/code-review medium ea6c6b8..HEAD` ran; fixes in 414eacb: release builders without `GH_TOKEN`, 45-minute limit per
+  builder run, `curl -m 5` and a port of their own (4799) in the API checks, a CLI stderr check that fails when
+  `count.mjs` is missing or crashes, a crashed builder's whole budget counted against the cap, `--mcp-config` passed
+  safely, the CI eval result written to the job summary with failures as warnings. Kept as is: the f1 E2E test runs
+  a real eval (about 0.07 $, 3 minutes, needs a logged-in Claude Code) inside `node --test`, so `testCommand` costs
+  that much per run; the skill does not allow skipping the E2E test of a passing feature.
+- Spec check of the diff (after the code review): `What users get`: 10 cases checking skill choice and required
+  answer parts (interview first, plan id named, concrete AI tells); CI on every pull request with pinned
+  `claude-sonnet-5-5` / `claude-haiku-5-5` and `--max-cost-usd 20`; harness with cli, web and api fixtures, each with
+  a ready plan and hidden checks, two versions, 3 trials, report with E2E, hidden requirements, cost, duration,
+  questions and diff size; release runs the harness with `--max-cost-usd 100` and attaches the report. `Decisions`:
+  fully automatic, caps 20 $ / 100 $, 10 cases, noise under 3 points, any two refs comparable (`--base`/`--head`),
+  secret `ANTHROPIC_API_KEY` never printed, marker written by scaffold scripts. `Quality bar`: suite loads with
+  `--runs 1` (f1 test), `--dry-run` without model calls (f3 test), node tests of the report format (f4 test),
+  workflows parse and only use the existing `actions/checkout@v7`. Feature steps f1-f6: each run by hand and covered
+  by an `evals f<k>` test. Nothing missing.
 - `/security-review`: no finding reached confidence 8. Applied the suggested hardening anyway: the harness runs in its
   own `compare` job (`contents: read`, `persist-credentials: false`), the release job (`contents: write`) gets the
   reports as a job output, so unsandboxed builders never share a job with a repo-write token.
+- Second `/code-review medium 238eb05..HEAD` on the fixes; applied: CI writes a warning instead of failing when the
+  eval result is missing, `--max-minutes` (release: 300, so the report is written before the 360-minute job limit),
+  a builder stopped by the time limit is charged its whole budget, no empty report is uploaded, the CLI stderr check
+  allows brackets in the message, `run.sh` stops early without `timeout`, release builders do not get the paths of
+  the step's `GITHUB_*` files. Kept: child processes of a builder stopped by the time limit are not killed (the
+  checks use a port of their own), the two release jobs repeat the skip rule.

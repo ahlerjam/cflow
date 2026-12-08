@@ -4,27 +4,28 @@
 set -eu
 
 usage() {
-  echo "usage: run.sh [--dry-run] --base <ref> --head <ref> [--fixture cli|web|api] [--trials <n>] [--max-cost-usd <usd>] [--model <model>] [--out <dir>]" >&2
+  echo "usage: run.sh [--dry-run] --base <ref> --head <ref> [--fixture cli|web|api] [--trials <n>] [--max-cost-usd <usd>] [--max-minutes <n>] [--model <model>] [--out <dir>]" >&2
   exit 1
 }
 
 here=$(cd "$(dirname "$0")" && pwd)
 repo=$(git -C "$here" rev-parse --show-toplevel)
-dry=0 base='' head='' fixtures='cli web api' trials=3 cap=100 model=sonnet out=''
+dry=0 base='' head='' fixtures='cli web api' trials=3 cap=100 minutes=0 model=sonnet out=''
 while [ $# -gt 0 ]; do
   case $1 in
     --dry-run) dry=1; shift; continue ;;
-    --base|--head|--fixture|--trials|--max-cost-usd|--model|--out) [ $# -ge 2 ] || usage ;;
+    --base|--head|--fixture|--trials|--max-cost-usd|--max-minutes|--model|--out) [ $# -ge 2 ] || usage ;;
     *) usage ;;
   esac
   case $1 in
     --base) base=$2 ;; --head) head=$2 ;; --fixture) fixtures=$2 ;; --trials) trials=$2 ;;
-    --max-cost-usd) cap=$2 ;; --model) model=$2 ;; --out) out=$2 ;;
+    --max-cost-usd) cap=$2 ;; --max-minutes) minutes=$2 ;; --model) model=$2 ;; --out) out=$2 ;;
   esac
   shift 2
 done
 [ -n "$base" ] && [ -n "$head" ] || usage
 case $trials in '' | *[!0-9]* | 0) usage ;; esac
+case $minutes in '' | *[!0-9]*) usage ;; esac
 for f in $fixtures; do [ -d "$here/fixtures/$f" ] || { echo "run.sh: no fixture $f" >&2; exit 1; }; done
 for ref in "$base" "$head"; do
   git -C "$repo" rev-parse -q --verify "$ref^{commit}" >/dev/null || { echo "run.sh: unknown ref $ref" >&2; exit 1; }
@@ -46,6 +47,8 @@ if [ "$dry" = 1 ]; then
   exit 0
 fi
 
+command -v timeout >/dev/null || { echo "run.sh: needs timeout (GNU coreutils)" >&2; exit 1; }
+
 # The run profile's sandbox needs a user namespace inside the one this script may already run in. Where that is
 # refused (a nested slice session, CI runners), every Bash call of the builder fails, so use slice's cloud profile.
 profile=run
@@ -59,9 +62,17 @@ mkdir -p "$out/runs" "$out/results" "$out/plugins/base" "$out/plugins/head"
 git -C "$repo" archive "$base" plugins/slice ':(exclude)plugins/slice/evals' | tar -x -C "$out/plugins/base"
 git -C "$repo" archive "$head" plugins/slice ':(exclude)plugins/slice/evals' | tar -x -C "$out/plugins/head"
 
-spent=0 left=$total halted=0
+spent=0 left=$total halted=0 deadline=$(($(date +%s) + minutes * 60))
 while read -r f v ref t; do
   name=$f-$v-$t work=$out/runs/$f-$v-$t plugin=$out/plugins/$v/plugins/slice id=harness-$f
+  # 45 minutes per run at most, less when --max-minutes leaves less, so the report is written in time.
+  limit=2700
+  [ "$minutes" = 0 ] || limit=$(( deadline - $(date +%s) < limit ? deadline - $(date +%s) : limit ))
+  if [ "$limit" -lt 300 ]; then
+    echo "run.sh: time limit of $minutes minutes reached, $left runs skipped" >&2
+    halted=1
+    break
+  fi
   budget=$(awk -v c="$cap" -v s="$spent" -v n="$left" 'BEGIN { printf "%.2f", (c - s) / n }')
   if awk -v b="$budget" 'BEGIN { exit !(b < 0.5) }'; then
     echo "run.sh: cost cap \$$cap reached after \$$spent, $left runs skipped" >&2
@@ -87,16 +98,18 @@ while read -r f v ref t; do
   # Same text as <GOAL> in skills/run/SKILL.md step 5; the e2e test keeps them equal.
   goal="/goal Done means: every feature in .slice/plans/$id/features.json has passes true, and the finish steps of the slice skill ran: /simplify, /code-review on the plan's diff (and /security-review when the slice skill requires it), a full E2E run with its output shown after the last code change, and for screens a screenshot of each view at 360 and 1280 px. Follow the slice skill. Never change anything in .slice/plans/$id/features.json except passes. You have at most 100 turns."
   start=$(date +%s)
-  # A hanging builder must not eat the release job's time limit: 45 minutes per run.
-  (cd "$work" && SLICE_RUN=1 SLICE_PLAN=$id CLAUDE_CODE_DISABLE_ADVISOR_TOOL=1 timeout 2700 claude -p "$goal" \
+  rc=0
+  (cd "$work" && SLICE_RUN=1 SLICE_PLAN=$id CLAUDE_CODE_DISABLE_ADVISOR_TOOL=1 timeout "$limit" claude -p "$goal" \
     --output-format stream-json --verbose --model "$model" --max-turns 100 --max-budget-usd "$budget" \
     --permission-mode dontAsk --permission-prompts none --settings .claude/slice-run.json \
-    --plugin-dir "$plugin" "$@" > "$out/runs/$name.jsonl" 2> "$out/runs/$name.err" < /dev/null) ||
-    echo "$name: builder exited with an error, see $out/runs/$name.err" >&2
+    --plugin-dir "$plugin" "$@" > "$out/runs/$name.jsonl" 2> "$out/runs/$name.err" < /dev/null) || rc=$?
+  [ "$rc" = 0 ] || echo "$name: builder exited with $rc (124: time limit), see $out/runs/$name.err" >&2
   node "$here/score.mjs" "$here/fixtures/$f" "$work" "$out/runs/$name.jsonl" "$v" "$ref" "$t" \
     $(($(date +%s) - start)) "$profile" > "$out/results/$name.json"
-  # A builder that died without a result line reports no cost; count its whole budget so the cap still holds.
-  spent=$(jq -r --arg b "$budget" 'if .error == "no result line" then $b else .costUsd end' "$out/results/$name.json" |
+  # A builder that died without a result line, or was stopped by the time limit after one, reports too little cost;
+  # count its whole budget so the cap still holds.
+  spent=$(jq -r --arg b "$budget" --argjson rc "$rc" 'if .error == "no result line" or $rc == 124 then $b else .costUsd end' \
+    "$out/results/$name.json" |
     awk -v s="$spent" '{ printf "%.2f", s + $1 }')
   echo "$name: done, results $out/results/$name.json, total \$$spent" >&2
   left=$((left - 1))
@@ -104,6 +117,7 @@ done <<EOF
 $plan
 EOF
 
-node "$here/report.mjs" "$out/results" | tee "$out/report.md"
+node "$here/report.mjs" "$out/results" > "$out/report.md"
+cat "$out/report.md"
 echo "report: $out/report.md, total cost \$$spent" >&2
 [ "$halted" = 0 ] || exit 2

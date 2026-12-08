@@ -42,10 +42,12 @@ jobs:
             [ -n "$version" ] && [ -f "$harness" ] && [ -n "$prev" ] && [ -n "$ANTHROPIC_API_KEY" ] || continue
             git rev-parse -q --verify "refs/tags/$name--v$version" >/dev/null && continue
             out="$RUNNER_TEMP/harness-$name"
-            # Exit 2 (cost cap hit) still writes a partial report; any other failure must not block the release.
-            sh "$harness" --base "$prev" --head HEAD --max-cost-usd 100 --out "$out" ||
+            # Exit 2 (cost or time cap hit) still writes a partial report; no failure may block the release. The
+            # builders do not get the paths of the step's output files.
+            env -u GITHUB_OUTPUT -u GITHUB_ENV -u GITHUB_PATH -u GITHUB_STEP_SUMMARY \
+              sh "$harness" --base "$prev" --head HEAD --max-cost-usd 100 --max-minutes 300 --out "$out" ||
               echo "::warning::$name harness comparison exited with $?"
-            [ -f "$out/report.md" ] && reports=$(jq -c --arg n "$name" --rawfile r "$out/report.md" '.[$n] = $r' <<<"$reports")
+            [ -s "$out/report.md" ] && reports=$(jq -c --arg n "$name" --rawfile r "$out/report.md" '.[$n] = $r' <<<"$reports")
           done
           echo "reports=$reports" >> "$GITHUB_OUTPUT"
 

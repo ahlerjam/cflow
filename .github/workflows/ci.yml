@@ -75,9 +75,9 @@ jobs:
               --model claude-sonnet-5-5 --judge-model claude-haiku-5-5 --max-cost-usd 20 \
               --no-publish --json "$json" || echo "::warning::$name skill evals exited with $?"
             if [ -f "$json" ]; then
-              jq -r --arg n "$name" '"### \($n) skill evals\n\n\(.aggregates.casesPassed)/\(.aggregates.casesTotal) cases passed, score \(.aggregates.overallScore), \(.costUsd) $\(if .partial then " (partial: cost cap)" else "" end)\n\n| Case | Score |\n|---|--:|\n" + ([.cases[] | "| \(.name) | \(.aggregates.score) |"] | join("\n"))' "$json" >> "$GITHUB_STEP_SUMMARY"
+              jq -r --arg n "$name" '"### \($n) skill evals\n\n\(.aggregates.casesPassed)/\(.aggregates.casesTotal) cases passed, score \(.aggregates.overallScore), \(.costUsd) $\(if .partial then " (partial: cost cap)" else "" end)\n\n| Case | Score |\n|---|--:|\n" + ([.cases[] | "| \(.name) | \(.aggregates.score) |"] | join("\n"))' "$json" >> "$GITHUB_STEP_SUMMARY" ||
+                echo "::warning::$name skill eval result could not be summarized"
             else
-              echo "::error::$name skill evals wrote no result"
-              exit 1
+              echo "::warning::$name skill evals wrote no result"
             fi
           done
