@@ -295,3 +295,7 @@ The `total_cost_usd` of every `result` line in a `/goal` session is the session 
   (as `fail()` applies it) and `breakRuns` (to count lines; a line of spaces counts). Not applied: a module shared
   with report.mjs (report.mjs runs on import), NEL/U+2029 cases, the mirror nature of the exact test (the one-line
   check covers it independently).
+- `/code-review medium 4ef4b1f..HEAD` on the last code commit 33492c1: no correctness bug; the remaining points
+  (shared module, mirror check, NEL/U+2029 cases, string-built regexes, leading break) are cleanup or coverage and
+  stay as they are. Full E2E after 33492c1: 70 pass, 0 fail, 1 skipped. report.mjs unchanged since c92c95e, which
+  `/security-review` (d5079ed..HEAD) covered: no findings.
