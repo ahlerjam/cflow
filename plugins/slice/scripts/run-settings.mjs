@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 // Builder settings: the base profile plus `enabledPlugins` false for every installed plugin the marker's
-// `builderPlugins` does not list. slice always stays on. A marker without `builderPlugins` (set up before 0.14.0)
-// keeps the installed plugins and only turns off those whose hooks talk to the person or draw UI.
+// `builderPlugins` does not list (`name@marketplace`, or a bare name for any marketplace). slice always stays on.
+// A marker without `builderPlugins` (set up before 0.14.0) keeps the installed plugins and only turns off those whose
+// hooks talk to the person or draw UI.
 // Usage: run-settings.mjs <marker> <base-profile> <installed.json>   (installed.json: `claude plugin list --json`)
 import { readFileSync } from 'node:fs'
 
@@ -22,11 +23,15 @@ const read = path => {
 const marker = read(markerPath)
 const profile = read(profilePath)
 const installed = read(installedPath)
+if (!Array.isArray(installed) || !installed.every(p => typeof p?.id === 'string')) {
+  console.error(`run-settings: ${installedPath} is not a list of plugins with an id (\`claude plugin list --json\`)`)
+  process.exit(1)
+}
 
 const name = id => id.split('@')[0]
 const chosen = marker.builderPlugins
 const keep = id => name(id) === 'slice' ||
-  (Array.isArray(chosen) ? chosen.includes(id) : !offByDefault.includes(name(id)))
+  (Array.isArray(chosen) ? chosen.some(c => c === id || c === name(id)) : !offByDefault.includes(name(id)))
 
 const enabledPlugins = { ...profile.enabledPlugins }
 for (const { id } of installed) {

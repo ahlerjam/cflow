@@ -965,6 +965,9 @@ test('ausstattung f1 an unreadable input is named, wrong arguments print the usa
   const r = builderSettings('marker-chosen.json', 'missing.json')
   assert.equal(r.code, 1)
   assert.match(r.out, /cannot read .*missing\.json/)
+  const bad = builderSettings('marker-chosen.json', 'marker-plain.json')
+  assert.equal(bad.code, 1)
+  assert.match(bad.out, /marker-plain\.json is not a list of plugins with an id/)
   const u = run('node', [script('run-settings.mjs')])
   assert.equal(u.code, 2)
   assert.match(u.out, /^usage: run-settings\.mjs <marker> <base-profile> <installed\.json>/)
@@ -981,7 +984,10 @@ test('ausstattung f2 setup proposes the builder plugin list after consent, the R
 
 const section = (file, from, to) => {
   const s = readFileSync(join(root, file), 'utf8')
-  return s.slice(s.indexOf(from), s.indexOf(to, s.indexOf(from)))
+  const start = s.indexOf(from)
+  const end = s.indexOf(to, start)
+  assert.ok(start >= 0 && end > start, `${file}: ${from} ... ${to}`)
+  return s.slice(start, end)
 }
 
 test('ausstattung f3 screens load frontend-design, taste, DESIGN.md and the design notes first', () => {
@@ -997,7 +1003,12 @@ test('ausstattung f6 the finish step fixes findings in one round, later remarks 
 })
 
 test('ausstattung f4 a builder with the generated settings starts with slice and the chosen plugins only', { timeout: 180000 }, async t => {
-  const installed = JSON.parse(run('claude', ['plugin', 'list', '--json']).stdout)
+  const list = run('claude', ['plugin', 'list', '--json'])
+  if (list.code !== 0) {
+    t.skip(`claude plugin list failed: ${list.out}`)
+    return
+  }
+  const installed = JSON.parse(list.stdout)
   const ids = installed.map(p => p.id)
   const design = 'frontend-design@anthropic-plugin-directory'
   if (!ids.includes(design) || !ids.some(id => id.startsWith('superpowers@'))) {
@@ -1023,7 +1034,7 @@ test('ausstattung f4 a builder with the generated settings starts with slice and
   assert.ok(!plugins.includes('cockpit'), plugins.join(' '))
 })
 
-test('ausstattung f5 slice ships as 0.14.0 with a changelog of epic #22 and a new version against main', () => {
+test('ausstattung f5 slice ships as 0.14.0 with a changelog of epic #22 and a new version against main', t => {
   const manifest = join(root, '.claude-plugin/plugin.json')
   const version = JSON.parse(readFileSync(manifest, 'utf8')).version
   assert.equal(version, '0.14.0')
@@ -1034,8 +1045,20 @@ test('ausstattung f5 slice ships as 0.14.0 with a changelog of epic #22 and a ne
     assert.ok(changelog.includes(part), part)
   }
   assert.match(readFileSync(join(root, 'GUIDE.md'), 'utf8'), /New in 0\.14\.0: .*\(README\.md#changelog\)/)
-  const base = run('git', ['-C', root, 'merge-base', 'main', 'HEAD']).stdout.trim()
+  // As the CI version check on a pull request: against the fork point from main; nothing to compare on main itself.
+  const head = run('git', ['-C', root, 'rev-parse', 'HEAD']).stdout.trim()
+  const base = ['origin/main', 'main'].map(ref => run('git', ['-C', root, 'merge-base', ref, 'HEAD']).stdout.trim()).find(Boolean)
+  if (!base || base === head) {
+    t.skip('no main branch to compare with, or HEAD is on main')
+    return
+  }
   const old = run('git', ['-C', root, 'show', `${base}:plugins/slice/.claude-plugin/plugin.json`])
   assert.equal(old.code, 0, old.out)
   assert.notEqual(JSON.parse(old.stdout).version, version)
+})
+
+test('ausstattung f1 a bare plugin name in builderPlugins keeps that plugin from any marketplace', () => {
+  const r = builderSettings('marker-names.json')
+  assert.equal(r.code, 0, r.out)
+  assert.equal(JSON.parse(r.stdout).enabledPlugins['frontend-design@anthropic-plugin-directory'], undefined)
 })

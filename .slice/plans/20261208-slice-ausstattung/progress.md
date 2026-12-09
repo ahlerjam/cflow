@@ -24,9 +24,16 @@
   profiles; profile keys need the exact `name@marketplace`, names catch every marketplace.
 - Efficiency: the f4 test starts a real haiku session (about 0.01 $), because that is the feature's step.
 
+- Review: the readiness check warns about a missing language server only by the enabled plugins; it could also
+  check that `builderPlugins` keeps the `*-lsp` plugin.
+
 ## Finish
 - Review base: `49c28b3` (the run's start). The parent of the `slice: plan` commit also holds the evals merge that came
   in after the plan commit (`report.mjs`), which is not this plan's work.
 - /simplify: gardener writes `<settings>` before step 4 reuses it (it pointed at a file not yet written); tests share
   `baseProfile()` and `builderSettings()`. Full E2E afterwards: 1 regression, the changelog named the removed mailbox
   script and broke `messages f5`; reworded, rerun green.
+- /code-review medium 49c28b3..HEAD, one fix round: `<settings>` is written fresh before every start and restart (via a
+  temp file and `mv`), the gardener uses the base settings again as before 0.14.0; bare names in `builderPlugins` match
+  any marketplace; a wrong `plugin list` shape gives a `run-settings:` message; f4 skips when `claude plugin list`
+  fails, f5 skips its version comparison on main, `section()` asserts its markers.

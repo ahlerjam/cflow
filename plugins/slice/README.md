@@ -447,7 +447,7 @@ The marker `.claude/slice.json` lives in your checkout. Setup writes it and does
 | `changelogDoc` | none | Link to the changelog doc, stored when setup or the first report creates it. |
 | `budgetUsd` | none | Dollar cap for a whole run, only for test runs. |
 | `cloudPluginRef` | `slice--v<version>` | The cflow branch or tag a cloud start clones. Only for testing before a release. |
-| `builderPlugins` | none | Installed plugins (`name@marketplace`) builders run with besides slice, for example `["frontend-design@anthropic-plugin-directory", "typescript-lsp@claude-plugins-official"]`. Every other installed plugin is off in the builder. Without the field builders keep every installed plugin except superpowers and cockpit; `[]` means slice alone. |
+| `builderPlugins` | none | Installed plugins (`name@marketplace`, or a bare name for any marketplace) builders run with besides slice, for example `["frontend-design@anthropic-plugin-directory", "typescript-lsp@claude-plugins-official"]`. Every other installed plugin is off in the builder. Without the field builders keep every installed plugin except superpowers and cockpit; `[]` means slice alone. |
 
 Setup copies `allowedDomains` and `excludedCommands` into `.claude/slice-run.json`, which is what local runs read. After changing them, ask setup to update the run settings.
 
