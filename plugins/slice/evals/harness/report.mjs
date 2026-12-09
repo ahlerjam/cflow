@@ -4,8 +4,9 @@ import { join } from 'node:path'
 
 const NOISE_PP = 3
 
+// One line even when a message quotes broken source (V8's JSON errors keep its line breaks).
 function fail (message) {
-  console.error(`report.mjs: ${message}`)
+  console.error(`report.mjs: ${message.replace(/\s*\r?\n\s*/g, ' ')}`)
   process.exit(1)
 }
 
@@ -29,11 +30,12 @@ function readResult (file) {
   try {
     r = JSON.parse(text)
   } catch (e) {
-    // V8 quotes the broken source in its message, newlines included; the error stays one line.
-    fail(`${file} is not valid JSON (${e.message.replace(/\s+/g, ' ')})`)
+    fail(`${file} is not valid JSON (${e.message})`)
   }
-  if (typeof r?.fixture !== 'string' || !['base', 'head'].includes(r.version) || !isScore(r.e2e) || !isScore(r.hidden)) {
-    fail(`${file} is not a harness result (needs fixture, version base|head, e2e and hidden scores)`)
+  const numbers = ['trial', 'costUsd', 'minutes', 'questions', 'changedLines']
+  if (typeof r?.fixture !== 'string' || !['base', 'head'].includes(r.version) || !isScore(r.e2e) || !isScore(r.hidden) ||
+    !numbers.every(k => Number.isFinite(r[k]))) {
+    fail(`${file} is not a harness result (needs fixture, version base|head, e2e and hidden scores, ${numbers.join(', ')})`)
   }
   return r
 }

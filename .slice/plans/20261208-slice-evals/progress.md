@@ -252,3 +252,7 @@ The `total_cost_usd` of every `result` line in a `/goal` session is the session 
   the usage line keeps its own form without the `report.mjs:` prefix; every other error goes through `fail()`.
   Not applied: skipping a broken file instead of stopping (acceptance asks for a non-zero exit), checking every
   field `score.mjs` writes, value ranges of the scores.
+- `/code-review medium 50a2989..HEAD`; applied: a valid file with a text `costUsd` still crashed with a raw
+  TypeError, so the check now also requires `trial`, `costUsd`, `minutes`, `questions`, `changedLines` as numbers;
+  the one-line rule moved into `fail()` and replaces only line breaks (spaces in quoted JSON stay). Tests pin the
+  exact one-line text and cover a text cost. Not applied: escaping `|` in fixture names (the harness names them).
