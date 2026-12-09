@@ -665,3 +665,20 @@ test('messages f6 tell and stop work locally and for cloud runs', () => {
   assert.match(stop, /<live> kill/)
   assert.match(readFileSync(join(root, 'README.md'), 'utf8'), /[Cc]loud messaging is not tested yet/)
 })
+
+// Shared memory, gardener, cleanup, maintenance plan and REVIEW.md (plan 20261208-slice-wissen-aufraeumen).
+const grepLines = (file, word) => readFileSync(join(root, file), 'utf8').split('\n').filter(l => l.includes(word)).join('\n')
+
+test('wissen f1 builders read and write a shared memory', () => {
+  const s = grepLines('skills/slice/SKILL.md', 'wissen')
+  for (const re of [/Read `\.slice\/wissen\/INDEX\.md` at Start/, /Write to `\.slice\/wissen\/` while you work/,
+    /knowledge the next builder needs that the code does not show/, /format of `\.slice\/wissen\/` is your choice/,
+    /one lesson per file with a summary line, a date and its origin/, /update a note instead of writing a duplicate/,
+    /delete a note that turned out wrong/, /nothing the code or the git log already shows/,
+    /Evidence: every claim in `\.slice\/wissen\/` and in `progress\.md`/, /`## Needs decision` entry proposing the change to `CLAUDE\.md` or `docs\/`/]) {
+    assert.match(s, re)
+  }
+  const r = grepLines('skills/run/SKILL.md', 'wissen')
+  assert.match(r, /'\/verify .*show `git diff <base> -- \.slice\/wissen\/`/)
+  assert.match(r, /Shared memory: the diff of `\.slice\/wissen\/` in this run/)
+})
