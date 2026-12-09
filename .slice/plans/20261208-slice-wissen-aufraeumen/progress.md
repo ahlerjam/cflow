@@ -166,6 +166,7 @@
   control whether it may run); efficiency named a repeated `git show` per checked-out branch (a few processes per
   plan). No code change, so the E2E run on b34e5fc stays the run after the last code change.
 - /security-review (slash command) on the final code (2cba24a; code as of b34e5fc): the finding sub-task (opus) found no High or Medium issue at confidence 7 or more in the commits since 821ba2e or the whole diff, so no filter round ran. All finish steps now cover the last code change b34e5fc; its full E2E run: 63 tests, 62 pass, 0 fail, 1 skipped (D1).
+- Feature steps run literally on the final code (b34e5fc; `sh /tmp/slice-edit/feature-steps.sh <repo>`): f1 the wissen lines in both skills; f2 rc=0, then `INDEX.md: 120 lines (max 100)` and `port.md: no date` with rc=2, then `no memory yet` rc=0; f3 the gardener paragraph; f4 dry run lists the done worktree, `slice/run-old` and the 20-day log and removes nothing, the real run removes them and keeps `agent main slice/run-new slice/run-open`, the run skill runs cleanup.sh before every plan; f5 the phrase in run SKILL.md and session-context.sh; f6 the REVIEW.md offer and the 24-line template. All as the steps expect.
 - Screens: none. The plan is type library and no feature is marked ui, so no 360/1280 px screenshots apply.
 - Final E2E after the last code change (1af9d31): `claude plugin validate --strict plugins/slice` passed; `node --test
   plugins/slice/tests/*.test.mjs`: 62 tests, 61 pass, 0 fail, 1 skipped (engines test of plan stand-sicherheit, D1).
