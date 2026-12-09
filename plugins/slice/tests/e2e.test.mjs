@@ -720,3 +720,17 @@ test('wissen f2 notes without origin or with the same summary need the gardener,
   assert.equal(r.code, 2)
   assert.deepEqual(r.out.trim().split('\n'), ['c.md: no origin', 'a.md and topics/b.md: same summary line'])
 })
+
+test('wissen f3 the gardener tidies the memory only when the check asks for it', () => {
+  const s = runSkill()
+  const i = s.indexOf('   - Gardener:')
+  assert.ok(i >= 0 && i < s.indexOf('\n3. Run worktree.'), 'gardener runs in step 2, before the run worktree')
+  const g = s.slice(i, s.indexOf('\n3. ', i))
+  for (const re of [/scripts\/wissen-check\.sh" <agent>\/\.slice\/wissen`\. Exit 0: skip it\./, /Exit 2: its lines are the reasons/,
+    /claude -p '<GARDEN>' --model sonnet --max-turns 30/, /fix wrong notes, merge duplicates/, /Never delete a file/,
+    /moved to <file>/, /CONFLICT: <file> <file>: <what>/, /never a features\.json/, /Commit as slice: wissen\./,
+    /--no-renames --name-status HEAD~1 HEAD/, /revert --no-edit HEAD/]) {
+    assert.match(g, re)
+  }
+  assert.doesNotMatch(g.match(/`You are the slice gardener[^`]*`/)[0], /'/, 'the prompt goes in single quotes')
+})
