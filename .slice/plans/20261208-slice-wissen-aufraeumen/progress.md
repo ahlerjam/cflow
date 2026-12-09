@@ -117,6 +117,15 @@
   `partial`. `<fork>` is `<pre>` only when `<pre>` is an ancestor of the run branch (a restarted run branch does not
   hold the gardener commit). Notes without a summary line are no duplicates. Not changed: findings on code of plans
   nachrichten and evals (see Suggestions), the auto-mode text match and CI as above.
+- /simplify on the final diff (4 agents, sonnet): `cleanup.sh` filters its own worktree once in the listing and
+  `kept` asks only the remaining worktrees. Skipped: the shared `state.json` reader, process counts in cleanup and
+  wissen-check (a few per plan), one worktree-creation step in the run skill (beyond this plan).
+- Fourth /code-review medium on the final diff 9b21501..HEAD. Fixed: `cleanup.sh` deletes an old merged run branch
+  only when its plan is `done` or gone (a halted or partial plan restarts from its branch; fixture `p-halted`
+  keeps it); an origin needs `Origin:`/`Herkunft:` or a plan id, so "git fetch origin" in a note is none; `describe`
+  streams the log into `grep -m1` again instead of buffering the whole chain. Not changed: generic first lines as
+  duplicates (the gardener may reword a first line), `--force` for done worktrees (as step 8), and the findings on
+  code of plans nachrichten and evals listed under Suggestions (profiles, score.mjs cost, release.yml, cloud-run.sh).
 - Screens: none. The plan is type library and no feature is marked ui, so no 360/1280 px screenshots apply.
 - Final E2E after the last code change (1af9d31): `claude plugin validate --strict plugins/slice` passed; `node --test
   plugins/slice/tests/*.test.mjs`: 62 tests, 61 pass, 0 fail, 1 skipped (engines test of plan stand-sicherheit, D1).

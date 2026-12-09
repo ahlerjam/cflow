@@ -724,7 +724,7 @@ test('wissen f2 notes without origin or with the same summary need the gardener,
   run('mkdir', ['-p', join(w, 'topics')])
   writeFileSync(join(w, 'topics/b.md'), note('Run the E2E file with node --test', 'a second take'))
   writeFileSync(join(w, 'old.md'), 'moved to a.md\n')
-  writeFileSync(join(w, 'c.md'), 'Builds need make\nchecked 2026-12-08\n')
+  writeFileSync(join(w, 'c.md'), 'Builds need make: git fetch origin first\nchecked 2026-12-08\n')
   const r = wissenCheck(w)
   assert.equal(r.code, 2)
   assert.deepEqual(r.out.trim().split('\n'), ['c.md: no origin', 'a.md and topics/b.md: same summary line'])
@@ -776,15 +776,19 @@ function cleanupFixture (t) {
   // plan can be restarted and keeps both.
   const plans = [['p-done', 'done', 'agent'], ['p-run', 'running', 'agent'], ['p-old-done', 'done', 'slice/run-old'],
     ['p-partial', 'partial', 'slice/run-old']]
+  // p-halted's merged, 10 days old branch has no worktree; its plan restarts from it, so it stays.
   for (const [id, state] of plans) {
     run('mkdir', ['-p', join(dir, '.slice/plans', id)])
     writeFileSync(join(dir, '.slice/plans', id, 'state.json'), `{"state": "${state}"}\n`)
   }
+  run('mkdir', ['-p', join(dir, '.slice/plans/p-halted')])
+  writeFileSync(join(dir, '.slice/plans/p-halted/state.json'), '{"state": "halted"}\n')
   git(dir, 'add', '.')
   git(dir, 'commit', '-qm', 'plans')
   git(dir, 'checkout', '-q', 'main')
   run('mkdir', ['-p', out])
   for (const [id, , from] of plans) git(dir, 'worktree', 'add', '-q', '-b', `slice/run-${id}`, join(out, `run-${id}`), from)
+  git(dir, 'branch', 'slice/run-p-halted', 'slice/run-old')
   for (const [f, days] of [['p-old-worker.jsonl', 20], ['p-new-worker.jsonl', 1], ['p-old-stop', 20]]) {
     writeFileSync(join(out, f), 'x\n')
     run('touch', ['-d', `${days} days ago`, join(out, f)])
@@ -809,7 +813,7 @@ test('wissen f4 cleanup removes stale worktrees, branches and logs, and lists th
   r = run('sh', [script('cleanup.sh'), dir], { env })
   assert.equal(r.code, 0, r.out)
   assert.deepEqual(r.out.trim().split('\n'), expected.map(e => `removed ${e}`))
-  assert.deepEqual(branches(dir), ['agent', 'main', 'slice/run-new', 'slice/run-open', 'slice/run-p-done', 'slice/run-p-partial', 'slice/run-p-run'])
+  assert.deepEqual(branches(dir), ['agent', 'main', 'slice/run-new', 'slice/run-open', 'slice/run-p-done', 'slice/run-p-halted', 'slice/run-p-partial', 'slice/run-p-run'])
   for (const w of ['run-p-done', 'run-p-old-done']) assert.equal(existsSync(join(out, w)), false, w)
   for (const f of ['run-p-run', 'run-p-partial', 'p-new-worker.jsonl', 'p-old-stop']) assert.ok(existsSync(join(out, f)), f)
   assert.equal(git(dir, 'rev-parse', '--abbrev-ref', 'HEAD'), 'main')

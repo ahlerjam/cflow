@@ -60,8 +60,7 @@ read_tip() {
 describe() {
   S_KIND=none S_OWNER= S_REST= S_LINE=none S_AGE=
   [ -n "$TIP" ] || return 0
-  log=$(g log --format='%ct %s' "$TIP")
-  line=$(printf '%s\n' "$log" | grep -m1 -E '^[0-9]+ (claim|beat|end)( |$)')
+  line=$(g log --format='%ct %s' "$TIP" | grep -m1 -E '^[0-9]+ (claim|beat|end)( |$)')
   [ -n "$line" ] || return 0
   ct=${line%% *} subj=${line#* }
   S_AGE=$(( $(date +%s) - ct ))
@@ -70,7 +69,7 @@ describe() {
   case $kind in
     claim|beat)
       if [ "$kind" = claim ]; then S_OWNER=${S_REST%% *}; else S_OWNER=$S_REST; fi
-      held_note=$(printf '%s\n' "$log" | grep -m1 -E '^[0-9]+ claim ')
+      held_note=$(g log --format='%ct %s' "$TIP" | grep -m1 -E '^[0-9]+ claim ')
       held_note=${held_note#* claim }
       case $held_note in *' '*) held_note=${held_note#* } ;; *) held_note= ;; esac
       S_KIND=live

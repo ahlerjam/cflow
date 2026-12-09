@@ -1,7 +1,8 @@
 #!/bin/sh
 # Removes what slice runs leave behind. usage: cleanup.sh [--dry-run] <repo>
 # - run worktrees (branch slice/run-<id>) of plans whose state on the agent branch is done
-# - local slice/run-* branches merged into the agent branch, last commit older than 7 days, not checked out
+# - local slice/run-* branches merged into the agent branch, last commit older than 7 days, not checked out, whose
+#   plan is done or gone (a halted or partial plan restarts from its branch)
 # - live refs slice/live-<id> on origin that ended more than 7 days ago (live.sh ended and drop)
 # - logs (*.jsonl *.err *.log *.json *.txt) older than 14 days directly in the slice cache of the repo
 # Prints one line per removal; --dry-run only lists ("would remove"). Never touches the person's checkout, the default
@@ -10,7 +11,7 @@
 dry=
 [ "$1" = --dry-run ] && { dry=1; shift; }
 if [ $# -ne 1 ]; then
-  sed -n '2,8p' "$0" >&2
+  sed -n '2,9p' "$0" >&2
   exit 2
 fi
 top=$(git -C "$1" rev-parse --show-toplevel) || exit 1
@@ -35,11 +36,15 @@ remove() {
   fi
 }
 
-# removable <branch>: the run branch of a plan that is done on the agent branch; its worktree goes.
+# state <branch>: the state of the branch's plan on the agent branch, empty when there is no such plan.
+state() {
+  g show "refs/heads/$agent:.slice/plans/${1#refs/heads/slice/run-}/state.json" 2>/dev/null |
+    sed -n 's/.*"state" *: *"\([a-z]*\)".*/\1/p'
+}
+
+# removable <branch>: the run branch of a plan that is done; its worktree goes.
 removable() {
-  case $1 in refs/heads/slice/run-*) ;; *) return 1 ;; esac
-  [ "$(g show "refs/heads/$agent:.slice/plans/${1#refs/heads/slice/run-}/state.json" 2>/dev/null |
-    sed -n 's/.*"state" *: *"\([a-z]*\)".*/\1/p')" = done ]
+  case $1 in refs/heads/slice/run-*) [ "$(state "$1")" = done ] ;; *) return 1 ;; esac
 }
 
 # Every worktree but the first (the person's checkout) and the one cleanup runs for: "<path>\t<branch>".
@@ -59,6 +64,7 @@ g for-each-ref --format='%(refname:short) %(committerdate:unix)' 'refs/heads/sli
   [ "$ct" -lt "$week" ] || continue
   [ "$b" = "$main" ] && continue
   kept "$b" && continue
+  case $(state "refs/heads/$b") in done|'') ;; *) continue ;; esac
   g merge-base --is-ancestor "refs/heads/$b" "refs/heads/$agent" 2>/dev/null || continue
   remove "branch $b" g branch -D "$b"
 done
