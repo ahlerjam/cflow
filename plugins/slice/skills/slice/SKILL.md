@@ -100,8 +100,8 @@ When all features pass, work on the diff from the base commit, the parent of the
 These steps are part of done: never skip one to save budget or turns. When the goal check rejects your end, fix what
 it names and commit. What you cannot fix (a test that stays red without a known cause, a step that cannot run here):
 write it to `<plan>/progress.md` under `## Needs decision`, commit, and end with one line; the run control halts the
-run after 3 rejections in a row without a new commit, so further turns without a commit are wasted. When about three quarters of your turn limit are used,
-start no new feature and finish.
+run after 3 rejections in a row without a new commit, or after 8 in one call even with commits in between, so
+retrying is wasted. When about three quarters of your turn limit are used, start no new feature and finish.
 
 ## Rules
 - Never edit anything in `features.json` but `passes`. A feature you cannot finish: write the reason in

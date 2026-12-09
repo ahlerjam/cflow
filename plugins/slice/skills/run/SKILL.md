@@ -301,7 +301,7 @@ of the agent branch, by `<live> end <agent> <id> <owner> <state>`.
    `<watch> <seconds> [push-run]` watches the builder
    process (the one whose command line holds `<uuid>`), beats the live ref and, with `push-run`, pushes the run branch
    (never force); only this session pushes, never the builder. It also counts the stop hook's rejections of the
-   builder's end: after 3 in a row without a new commit in `<run>` it ends the builder and writes the reason to the
+   builder's end: after 3 in a row without a new commit in `<run>`, or 8 in this builder call, it ends the builder and writes the reason to the
    loop mark `<out>/<id>-loop` (step 6). Its last line is `running` (time over), `exited`, `looping <n>` or
    `lost <owner>`. Messages from the builder arrive between these calls (section Questions from the builder).
    - Non-interactive session (`CLAUDE_CODE_SESSION_ATTENDED` is `0`, or `CLAUDE_CODE_REMOTE` is `true`; this is the
@@ -325,7 +325,7 @@ of the agent branch, by `<live> end <agent> <id> <owner> <state>`.
    (step 8), keep the run worktree, in the cloud push the run branch, push the agent branch,
    `<live> end <agent> <id> <owner> halted`, and stop there: no acceptance, no gate, no merge, no resume.
    Stop hook loop: when the loop mark `<out>/<id>-loop` exists (the builder was ended after 3 rejected ends without a
-   new commit; the reason is its content), do the same with the reason "stop hook loop: <content>" and remove the
+   new commit or 8 in one call; the reason is its content), do the same with the reason "stop hook loop: <content>" and remove the
    mark: `halted`, halt notification, run worktree kept, no acceptance, no gate, no merge, no resume. A loop is no
    technical halt: a check-in only reports it.
    Otherwise, on exit read the last line of `<out>/<id>-worker.jsonl` that holds `"type":"result"` (`grep '"type":"result"'
