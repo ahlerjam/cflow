@@ -15,7 +15,7 @@ const gitEnv = {
 
 function run (cmd, args, opts = {}) {
   const r = spawnSync(cmd, args, { encoding: 'utf8', env: gitEnv, ...opts })
-  return { code: r.status, out: r.stdout + r.stderr, stdout: r.stdout }
+  return { code: r.status, out: r.stdout + r.stderr, stdout: r.stdout, error: r.error }
 }
 
 function git (dir, ...args) {
@@ -38,13 +38,13 @@ function repo (dir) {
   return dir
 }
 
-test('f1 plugin declares supported Claude Code versions', {
-  skip: 'engines needs Claude Code >= 2.1.323; the build machine has 2.1.311 (see progress.md, Needs decision)'
-}, () => {
+test('f1 plugin declares supported Claude Code versions', () => {
   const range = run('jq', ['-r', '.engines["claude-code"]', join(root, '.claude-plugin/plugin.json')]).stdout.trim()
   const min = range.match(/^>=(\d+\.\d+\.\d+)$/)?.[1]
   assert.ok(min, range)
-  const have = run('claude', ['--version']).stdout.match(/\d+\.\d+\.\d+/)[0]
+  const version = run('claude', ['--version'])
+  const have = version.stdout?.match(/\d+\.\d+\.\d+/)?.[0]
+  assert.ok(have, `claude --version: ${version.error?.message ?? version.out}`)
   const n = v => v.split('.').map(Number)
   const [a, b] = [n(have), n(min)]
   assert.ok((a[0] - b[0] || a[1] - b[1] || a[2] - b[2]) >= 0, `${have} satisfies ${range}`)
@@ -178,6 +178,14 @@ test('f6 a value with invalid UTF-8 bytes is not printed in a UTF-8 locale', t =
   writeFileSync(env, Buffer.concat([Buffer.from('KEY=AKIA'), Buffer.from([0xff]), Buffer.from('SECRETVALUE123\r\n')]))
   const r = run('sh', [script('secrets-check.sh'), env], { env: { ...gitEnv, LC_ALL: 'C.UTF-8' } })
   assert.equal(r.out, `secrets-check: ${env}: KEY looks like a live key\n`)
+})
+
+test('f6 a live key in a last line without a newline is flagged', t => {
+  const env = join(tmp(t), '.env')
+  writeFileSync(env, 'EMPTY=\nGITHUB_TOKEN=ghp_abc')
+  const r = run('sh', [script('secrets-check.sh'), env])
+  assert.equal(r.code, 0)
+  assert.equal(r.out, `secrets-check: ${env}: GITHUB_TOKEN looks like a live key\n`)
 })
 
 test('f6 a missing file is reported and exits 0', t => {
@@ -1039,7 +1047,7 @@ test('ausstattung f4 a builder with the generated settings starts with slice, th
 test('ausstattung f5 slice ships as 0.14.0 with a changelog of epic #22 and a new version against main', t => {
   const manifest = join(root, '.claude-plugin/plugin.json')
   const version = JSON.parse(readFileSync(manifest, 'utf8')).version
-  assert.equal(version, '0.14.0')
+  assert.match(version, /^0\.14\.\d+$/)
   const changelog = section('README.md', '### 0.14.0', '## Evidence and limits')
   assert.match(changelog, /epic #22: messages, memory, cleanup, equipment, compatibility and evals/)
   for (const part of ['Messages (#16)', 'Memory (#17)', 'Cleanup (#18)', 'Equipment (#19)', 'Compatibility (#20)', 'Evals (#21)',

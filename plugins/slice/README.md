@@ -9,7 +9,7 @@ At a glance:
 - A run cost between about 0.6 $ and 10 $ in tests, depending on size. There is no dollar cap, and an hourly routine starts pending plans unattended, so its spend is not capped either.
 - Proven in real runs: the full path locally and in the cloud, the check-in routine end to end, and parallel cloud runs with a safe merge.
 - Not proven or untested: better code than Claude Code alone, cloud builders longer than about 11 minutes, the changelog doc, the web-chat way. The automatic cloud start drives `claude --cloud` through `expect`, which is undocumented. Not tested in a real run yet: the gate's checks of the builder's tests, the acceptance of a partial run and the guard's `onFailure: block`. Takeover of a stale run and the refused second claim ran in the cloud only once or twice each (see [Limits](#limits)); cloud messaging (messages and stops to a cloud run) is not tested yet, and the shorter cloud task is untested.
-- Tested with Claude Code 2.1.318; the builder plugin list of 0.14.0 with 2.1.311. No minimum version is known. The plugin list in cloud builders is untested. What changed: [Changelog](#changelog).
+- Tested with Claude Code 2.1.332, the declared minimum; the builder plugin list of 0.14.0 with 2.1.311 and 2.1.332. The plugin list in cloud builders is untested. What changed: [Changelog](#changelog).
 
 New to slice? The [guide](GUIDE.md) covers everything you do with it. This README is the overview and the reference.
 
@@ -36,7 +36,7 @@ Every path ends at the same gate. Only a green test run moves work to the agent 
 
 | Software | Needed for | Check |
 | :- | :- | :- |
-| Claude Code | the plugin, and the builder and acceptance sessions it starts with `claude -p` | `claude --version` |
+| Claude Code 2.1.332 or later (`engines` in `plugin.json`); 2.1.336+ for 2-hour background commands in cloud builders, 2.1.337+ for the auto-mode `FAILED` line | the plugin, and the builder and acceptance sessions it starts with `claude -p` | `claude --version` |
 | git | worktrees, run branches, commits | `git --version` |
 | Node.js with `npx` | the guard hook in run sessions; `npx` starts the headless Playwright server for features with screens | `node --version`, `npx --version` |
 | POSIX `sh` with `pgrep` and `ps` (procps on Linux) | `scripts/live.sh` (lock, heartbeat, wait loop) and the cloud supervisor | `command -v sh pgrep ps` |
@@ -578,6 +578,11 @@ Merge what you want to keep from the agent branch first. Then, with no run activ
 
 ## Changelog
 
+### 0.14.1
+
+- `secrets-check.sh` meldet einen Live-Schlüssel auch in der letzten Zeile ohne abschließenden Zeilenumbruch.
+- Das Plugin nennt die unterstützten Claude-Code-Versionen (`engines`), getestet mit 2.1.332.
+
 ### 0.14.0
 
 0.14.0 brings everything in epic #22: messages, memory, cleanup, equipment, compatibility and evals; the parts not tested yet are listed at the end.
@@ -587,7 +592,7 @@ Added
 - Memory (#17): builders read and write a shared memory in `.slice/wissen/` on the agent branch; `wissen-check.sh` says when a short gardener session tidies it before a plan.
 - Cleanup (#18): `cleanup.sh` removes stale run worktrees, merged run branches, ended live refs and old logs before every plan; "Pflege starten" writes a maintenance plan and never schedules it; setup offers a `REVIEW.md`.
 - Equipment (#19): the marker field `builderPlugins` and `scripts/run-settings.mjs`. Builders run with the chosen plugins plus slice; superpowers and cockpit are off by default. Screens load `frontend-design` (when listed) and `taste`, and read `DESIGN.md` and the design notes in `.slice/wissen/`. MCP stays minimal: builders and the acceptance run with `--strict-mcp-config` and get Context7, Playwright for screens and the marker's `builderMcp` only.
-- Compatibility (#20): the headless Playwright server is pinned to an exact version; cloud builders may run background commands for up to 2 hours; a cloud run reports an action auto mode could not check instead of retrying; a merge conflict goes back to the builder once before a halt; `secrets-check.sh` flags live-looking keys in copied `.env` files.
+- Compatibility (#20): `plugin.json` declares `engines` `>=2.1.332`, so Claude Code 2.1.323 to 2.1.331 refuses slice and older versions do not check it (per the docs; only 2.1.332 was tested); the headless Playwright server is pinned to an exact version; cloud builders may run background commands for up to 2 hours; a cloud run reports an action auto mode could not check instead of retrying; a merge conflict goes back to the builder once before a halt; `secrets-check.sh` flags live-looking keys in copied `.env` files.
 - Evals (#21): skill eval cases run in CI on every pull request (20 $ cap, reported, not a merge gate); `evals/harness/` compares two slice versions on three fixture plans, and the release workflow runs it (100 $ cap).
 
 Changed
@@ -599,8 +604,7 @@ Removed
 Not tested yet
 - Cloud messaging: messages and stops sent to a cloud run.
 - The plugin list in cloud builders: cloud runs write their settings with the same `run-settings.mjs`, but no cloud run has shown the chosen plugins in its builder yet.
-- A minimum Claude Code version in `plugin.json` (`engines`): it needs Claude Code 2.1.323+, and the build machine has 2.1.311.
-- The builder plugin list ran on Claude Code 2.1.311 only (a real `claude -p` start, see `tests/e2e.test.mjs`).
+- The refusal by Claude Code 2.1.323 to 2.1.331 (`engines`): taken from the docs, not run on such a version.
 
 ## Evidence and limits
 
