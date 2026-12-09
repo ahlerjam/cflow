@@ -171,9 +171,10 @@
 - Altitude task a512d6ec63ec9c4c6 rechecked against the final code (b34e5fc) on request: both findings withdrawn by the agent (the clean-worktree condition belongs to the run control; the usage line range is the idiom of every script, a fix in one script would be a special case); nothing in 821ba2e..b34e5fc sits at the wrong depth. /simplify on the final code is closed with no change.
 - Fresh altitude review in the foreground on 821ba2e..HEAD (the range of the old task a512d6ec63ec9c4c6): all four changes acceptable at their depth, "Verdict: no change needed". (The trailing-slash case it mentions is handled: `dir=${1%/}` since 2268a5a.) /simplify on the final code closed with no change.
 - Screens: none. The plan is type library and no feature is marked ui, so no 360/1280 px screenshots apply.
-- Final E2E after the last code change (1af9d31): `claude plugin validate --strict plugins/slice` passed; `node --test
-  plugins/slice/tests/*.test.mjs`: 62 tests, 61 pass, 0 fail, 1 skipped (engines test of plan stand-sicherheit, D1).
-  All 8 tests of this plan (`wissen f1`–`f6`) pass.
+- Final E2E after the last code change (b34e5fc, run again on aac35f1 with no code change since):
+  `claude plugin validate --strict plugins/slice` passed; `node --test plugins/slice/tests/*.test.mjs`: 63 tests,
+  62 pass, 0 fail, 1 skipped (engines test of plan stand-sicherheit, D1). All 8 tests of this plan (`wissen f1`–`f6`)
+  pass.
 
 ## Needs decision
 
