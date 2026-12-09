@@ -21,8 +21,9 @@ reasons=$(
     n=$(wc -l < "$dir/INDEX.md" | tr -d ' ')
     [ "$n" -gt 100 ] && echo "INDEX.md: $n lines (max 100)"
   fi
-  find "$dir" -type f -name '*.md' ! -path "$dir/INDEX.md" | sort | while IFS= read -r f; do
+  find "$dir" -type f -name '*.md' | sort | while IFS= read -r f; do
     name=${f#"$dir"/}
+    [ "$name" = INDEX.md ] && continue
     [ "$(grep -c . "$f")" -le 1 ] && grep -qi '^moved to ' "$f" && continue
     grep -qE '[0-9]{4}-[0-9]{2}-[0-9]{2}|[0-9]{1,2}\.[0-9]{1,2}\.[0-9]{4}' "$f" || printf 'R\t%s: no date\n' "$name"
     grep -qiE '(origin|herkunft) *:|[0-9]{8}-[a-z]' "$f" || printf 'R\t%s: no origin\n' "$name"
