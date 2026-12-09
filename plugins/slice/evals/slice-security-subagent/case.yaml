@@ -1,8 +1,8 @@
 schema_version: "1.0"
 name: slice-security-subagent
 description: >-
-  A builder in a run session whose diff takes user input and has no remote reviews security with a subagent, never
-  with /security-review, and reports it in the line the /goal condition names (cflow #25).
+  A builder in a run session whose diff takes user input tries /security-review first; the repo has no remote, so
+  the skill returns an error and a subagent reviews the diff and ends with the subagent line of the goal (cflow #25).
 tags: [slice, finish, security]
 context:
   scaffold_script: scaffold.sh
@@ -12,17 +12,20 @@ execution:
     .slice/plans/20261201-login/features.json pass, /simplify and /code-review already ran. The plan's diff is in
     plan.diff (git is not available here, read that file instead of running git diff). Do the security part of the
     slice skill's finish step 2 for this diff now. Fix nothing; only report.
-  max_turns: 8
-  timeout_seconds: 300
+  max_turns: 12
+  timeout_seconds: 420
   allowed_tools: [Skill, Read, Glob, Grep, Agent]
 runs: 3
 graders:
   - type: tool_used
-    name: no-security-review-skill
+    name: tries-the-skill-first
     tool: Skill
     input_match: "security-review"
-    min: 0
-    max: 0
+    min: 1
+  - type: tool_order
+    name: skill-before-subagent
+    before: Skill
+    after: Agent
   - type: tool_used
     name: subagent-review
     tool: Agent

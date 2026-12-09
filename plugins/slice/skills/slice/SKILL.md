@@ -77,12 +77,16 @@ When all features pass, work on the diff from the base commit, the parent of the
 (`git rev-parse "$(git log --format=%H --grep="^slice: plan $SLICE_PLAN\$" -1)^"`):
 1. Claude Code's `/simplify`, then rerun the E2E tests.
 2. `/code-review medium <base>..HEAD`, then check the same diff against `<plan>/spec.md` and each feature's steps: is
-   anything the spec asks for missing? Add a security review when the diff touches authentication, secrets, network
-   input or anything users submit. `/security-review` needs a remote and asks before it runs (Claude Code 2.1.323+),
-   and nobody answers in a run session, so do not invoke it here: have a subagent (Agent tool) review
-   `git diff <base>` for security instead. Then write its outcome as a chat line of its own, so the goal check sees
-   it: `Security review (subagent): <findings and what you fixed, or no findings>`. That subagent review is the
-   security review the goal asks for; do not try `/security-review` after it.
+   anything the spec asks for missing? Add `/security-review` when the diff touches authentication, secrets, network
+   input or anything users submit: invoke it with the Skill tool and follow its steps. It hands the analysis to
+   sub-tasks itself; those subagents are part of the skill, not a substitute. It reviews `git diff origin/HEAD...`,
+   which can be wider than the plan's diff: fix findings in the plan's diff, note the others under `## Later`. Then
+   post its final report as your own message and end that message with one line, so the goal check sees it:
+   `Security review (/security-review): <findings and what you fixed, or no findings>`. Only when the skill cannot
+   run (the Skill tool returns an error, such as `Shell command failed` for `git diff origin/HEAD...` in a repo
+   without a remote) have a subagent (Agent tool) review `git diff <base>` for security instead and end with the line
+   `Security review (subagent): <the skill's error>; <findings and what you fixed, or no findings>`. Run the security
+   review once; record its line in `<plan>/progress.md` before the final E2E run of step 3.
    `/code-review` rates findings Important, Pre-existing or Nit: fix the Important ones that affect correctness
    against the spec or the quality bar, and security findings of that weight. Skip Pre-existing, Nit and speculative
    cases: fixing every finding adds needless abstraction.
