@@ -286,3 +286,7 @@ The `total_cost_usd` of every `result` line in a `/goal` session is the session 
   set as `fail()`, a U+2028 case was added (checked: it fails with the old CR/LF-only folding) and the one-line
   check counts U+0085/U+2028/U+2029 as breaks. Not applied: `process.execPath` in the other report tests, stderr
   noise from NODE_OPTIONS, folding paths differently from parse messages, exporting the fold helper.
+- `/code-review medium c92c95e..HEAD`: no code bug; test-coverage remarks only (U+0085/U+2029 cases, mirror check)
+  kept as they are. `/simplify` on 89eaffb..HEAD: the test's two copies of the separator set are one `lineBreaks`
+  constant now. Not applied: dropping `assert.ok(parseError)` (the code review asked for it), exporting `fail()`
+  (report.mjs runs on import). `/security-review` on d5079ed..HEAD: no findings.
