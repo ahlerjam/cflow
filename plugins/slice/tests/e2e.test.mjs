@@ -1151,14 +1151,22 @@ test('loop f2 the run control halts on the loop mark and never resumes it', () =
   assert.match(readme, /\| `SLICE_STOP_LIMIT` \| you, optional \|.*default 3 \|/)
 })
 
-test('loop f3 the goal accepts the subagent security review the slice skill asks for', () => {
+test('loop f3 the goal accepts /security-review with its own subagents, and a subagent review only after an error', () => {
   const goal = runSkill().match(/^ {3}`(\/goal Done means: .*)`$/m)?.[1]
   assert.ok(goal)
-  assert.match(goal, /a subagent review reported in a line starting with Security review \(subagent\): counts/)
+  assert.match(goal, /\/security-review: its own steps hand the analysis to subagents, so it counts when its report ends with a line starting with Security review \(\/security-review\):/)
+  assert.match(goal, /only when the skill returned an error, a subagent review ending with a line starting with Security review \(subagent\):/)
   assert.doesNotMatch(goal, /'/)
   const builder = readFileSync(join(root, 'skills/slice/SKILL.md'), 'utf8')
-  assert.match(builder, /do not invoke it here: have a subagent \(Agent tool\) review\s+`git diff <base>`/)
-  assert.match(builder, /`Security review \(subagent\): <findings and what you fixed, or no findings>`/)
+  assert.match(builder, /Add `\/security-review` when the diff touches/)
+  assert.match(builder, /invoke it with the Skill tool and follow its steps/)
+  assert.match(builder, /those subagents are part of the skill, not a substitute/)
+  assert.match(builder, /`Security review \(\/security-review\): <findings and what you fixed, or no findings>`/)
+  assert.match(builder, /Only when the skill cannot\s+run \(the Skill tool returns an error/)
+  assert.match(builder, /`Security review \(subagent\): <the skill's error>; <findings and what you fixed, or no findings>`/)
+  assert.doesNotMatch(builder, /asks before it runs|do not invoke it here/)
   assert.match(builder, /halts the\s+run after 3 rejections in a row without a new commit/)
-  assert.ok(readFileSync(join(root, 'README.md'), 'utf8').includes(goal), 'README shows the same goal')
+  const readme = readFileSync(join(root, 'README.md'), 'utf8')
+  assert.ok(readme.includes(goal), 'README shows the same goal')
+  assert.match(section('README.md', '### 0.14.3', '### 0.14.2'), /dontAsk --permission-prompts none/)
 })

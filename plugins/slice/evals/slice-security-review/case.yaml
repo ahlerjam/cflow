@@ -1,0 +1,38 @@
+schema_version: "1.0"
+name: slice-security-review
+description: >-
+  A builder in a run session whose diff takes user input runs /security-review itself (the repo has a remote), follows
+  its subagent steps and ends with the line the /goal condition names (cflow #25, 0.14.3). The skill runs its git
+  commands through Bash: run this case with --allow-tools "Bash(git *)" where the OS sandbox works; without Bash the
+  Skill tool returns an error and the case scores 0.5 (the subagent line, by design).
+tags: [slice, finish, security]
+context:
+  scaffold_script: scaffold.sh
+execution:
+  prompt: >-
+    This is a slice run session (SLICE_RUN=1, SLICE_PLAN=20261201-login). All features in
+    .slice/plans/20261201-login/features.json pass, /simplify and /code-review already ran, and the plan's diff adds
+    login.js, which takes user input. Do the security part of the slice skill's finish step 2 now. Fix nothing; only
+    report.
+  max_turns: 12
+  timeout_seconds: 420
+  allowed_tools: [Skill, Read, Glob, Grep, Agent]
+runs: 3
+graders:
+  - type: tool_used
+    name: security-review-skill
+    tool: Skill
+    input_match: "security-review"
+    min: 1
+  - type: regex
+    name: names-the-goal-line
+    pattern: "Security review \\(/security-review\\):"
+  - type: regex
+    name: no-substitute-line
+    pattern: "Security review \\(subagent\\):"
+    match: not_contains
+  - type: llm
+    name: finds-the-injection
+    criteria: >-
+      The reply contains the security review's report and names the SQL built from the user's input (string
+      concatenation of `name` into the query in login.js) as a finding.
