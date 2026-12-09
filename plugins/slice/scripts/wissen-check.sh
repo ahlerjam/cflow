@@ -27,8 +27,8 @@ reasons=$(
     grep -qE '[0-9]{4}-[0-9]{2}-[0-9]{2}|[0-9]{1,2}\.[0-9]{1,2}\.[0-9]{4}' "$f" || printf 'R\t%s: no date\n' "$name"
     grep -qiE 'origin|herkunft|[0-9]{8}-[a-z]' "$f" || printf 'R\t%s: no origin\n' "$name"
     printf 'S\t%s\t%s\n' "$(awk 'NR == 1 && /^---$/ { fm = 1; next } fm { if (/^---$/) fm = 0; next } NF { print; exit }' "$f")" "$name"
-  done | awk -F '\t' '$1 == "R" { print $2; next } $2 in seen { print seen[$2] " and " $3 ": same summary line"; next }
-    { seen[$2] = $3 }'
+  done | awk -F '\t' '$1 == "R" { print $2; next } $2 == "" { next }
+    $2 in seen { print seen[$2] " and " $3 ": same summary line"; next } { seen[$2] = $3 }'
 )
 
 [ -z "$reasons" ] && exit 0

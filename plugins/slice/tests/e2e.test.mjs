@@ -733,6 +733,9 @@ test('wissen f2 notes without origin or with the same summary need the gardener,
   writeFileSync(join(f, 'x.md'), '---\ntags: build\n---\nBuilds need make\n2026-12-08, plan 20261208-x\n')
   writeFileSync(join(f, 'y.md'), '---\ntags: build\n---\nTests need LC_ALL=C\n2026-12-08, plan 20261208-x\n')
   assert.equal(wissenCheck(f).code, 0, 'front matter is no summary, a plan id is an origin')
+  writeFileSync(join(f, 'z.md'), '---\nplan 20261208-x, 2026-12-08\n---\n')
+  writeFileSync(join(f, 'w.md'), '---\nplan 20261208-y, 2026-12-08\n---\n')
+  assert.equal(wissenCheck(f).code, 0, 'notes without a summary line are no duplicates')
 })
 
 test('wissen f3 the gardener tidies the memory only when the check asks for it', () => {
@@ -769,9 +772,10 @@ function cleanupFixture (t) {
     git(dir, 'checkout', '-q', 'agent')
     if (merged) git(dir, 'merge', '-q', '--ff-only', `slice/run-${name}`)
   }
-  // p-old-partial's run branch is merged and 10 days old, so its branch goes too once its worktree is gone.
-  const plans = [['p-done', 'done', 'agent'], ['p-run', 'running', 'agent'], ['p-old-partial', 'partial', 'slice/run-old'],
-    ['p-dirty', 'partial', 'slice/run-old']]
+  // p-old-done's run branch is merged and 10 days old, so its branch goes too once its worktree is gone; a partial
+  // plan can be restarted and keeps both.
+  const plans = [['p-done', 'done', 'agent'], ['p-run', 'running', 'agent'], ['p-old-done', 'done', 'slice/run-old'],
+    ['p-partial', 'partial', 'slice/run-old']]
   for (const [id, state] of plans) {
     run('mkdir', ['-p', join(dir, '.slice/plans', id)])
     writeFileSync(join(dir, '.slice/plans', id, 'state.json'), `{"state": "${state}"}\n`)
@@ -781,7 +785,6 @@ function cleanupFixture (t) {
   git(dir, 'checkout', '-q', 'main')
   run('mkdir', ['-p', out])
   for (const [id, , from] of plans) git(dir, 'worktree', 'add', '-q', '-b', `slice/run-${id}`, join(out, `run-${id}`), from)
-  writeFileSync(join(out, 'run-p-dirty', 'wip.txt'), 'uncommitted\n')
   for (const [f, days] of [['p-old-worker.jsonl', 20], ['p-new-worker.jsonl', 1], ['p-old-stop', 20]]) {
     writeFileSync(join(out, f), 'x\n')
     run('touch', ['-d', `${days} days ago`, join(out, f)])
@@ -794,8 +797,8 @@ const branches = dir => git(dir, 'for-each-ref', '--format=%(refname:short)', 'r
 test('wissen f4 cleanup removes stale worktrees, branches and logs, and lists them first with --dry-run', t => {
   const { dir, out, env } = cleanupFixture(t)
   const before = branches(dir)
-  const expected = [`worktree ${join(out, 'run-p-done')}`, `worktree ${join(out, 'run-p-old-partial')}`, 'branch slice/run-old',
-    'branch slice/run-p-old-partial', `log ${join(out, 'p-old-worker.jsonl')}`]
+  const expected = [`worktree ${join(out, 'run-p-done')}`, `worktree ${join(out, 'run-p-old-done')}`, 'branch slice/run-old',
+    'branch slice/run-p-old-done', `log ${join(out, 'p-old-worker.jsonl')}`]
 
   let r = run('sh', [script('cleanup.sh'), '--dry-run', dir], { env })
   assert.equal(r.code, 0, r.out)
@@ -806,9 +809,9 @@ test('wissen f4 cleanup removes stale worktrees, branches and logs, and lists th
   r = run('sh', [script('cleanup.sh'), dir], { env })
   assert.equal(r.code, 0, r.out)
   assert.deepEqual(r.out.trim().split('\n'), expected.map(e => `removed ${e}`))
-  assert.deepEqual(branches(dir), ['agent', 'main', 'slice/run-new', 'slice/run-open', 'slice/run-p-dirty', 'slice/run-p-done', 'slice/run-p-run'])
-  for (const w of ['run-p-done', 'run-p-old-partial']) assert.equal(existsSync(join(out, w)), false, w)
-  for (const f of ['run-p-run', 'run-p-dirty/wip.txt', 'p-new-worker.jsonl', 'p-old-stop']) assert.ok(existsSync(join(out, f)), f)
+  assert.deepEqual(branches(dir), ['agent', 'main', 'slice/run-new', 'slice/run-open', 'slice/run-p-done', 'slice/run-p-partial', 'slice/run-p-run'])
+  for (const w of ['run-p-done', 'run-p-old-done']) assert.equal(existsSync(join(out, w)), false, w)
+  for (const f of ['run-p-run', 'run-p-partial', 'p-new-worker.jsonl', 'p-old-stop']) assert.ok(existsSync(join(out, f)), f)
   assert.equal(git(dir, 'rev-parse', '--abbrev-ref', 'HEAD'), 'main')
   assert.equal(git(dir, 'status', '--porcelain'), '')
   assert.equal(run('sh', [script('cleanup.sh'), dir], { env }).out, '', 'a second run finds nothing')

@@ -111,6 +111,12 @@
   the gate guards. The release waiting for the comparison is plan evals' design. CI running the `.mjs` tests is a
   suggestion (they include real `claude -p` sessions that need a login).
 - Final E2E after the last code change (this commit): `claude plugin validate --strict plugins/slice` passed; `node --test plugins/slice/tests/*.test.mjs`: 63 tests, 62 pass, 0 fail, 1 skipped (engines test, D1).
+- Third /code-review medium on 9b21501..HEAD (after 7f4c36d). Fixed in this plan's code: `cleanup.sh` removes only
+  the worktrees of `done` plans (a `partial` one may be restarting right now and cleanup cannot tell without its
+  session id; step 8 removes partial worktrees itself at the end of a run); this replaces the earlier notes on
+  `partial`. `<fork>` is `<pre>` only when `<pre>` is an ancestor of the run branch (a restarted run branch does not
+  hold the gardener commit). Notes without a summary line are no duplicates. Not changed: findings on code of plans
+  nachrichten and evals (see Suggestions), the auto-mode text match and CI as above.
 - Screens: none. The plan is type library and no feature is marked ui, so no 360/1280 px screenshots apply.
 - Final E2E after the last code change (1af9d31): `claude plugin validate --strict plugins/slice` passed; `node --test
   plugins/slice/tests/*.test.mjs`: 62 tests, 61 pass, 0 fail, 1 skipped (engines test of plan stand-sicherheit, D1).
@@ -119,6 +125,11 @@
 ## Needs decision
 
 ## Suggestions
+- Code of plan nachrichten, from this plan's reviews: "check my plans" takes an old `slice: stopped` commit as a stop
+  without the `<call-start>` check of step 6; the restart rule removes the stop mark before its claim, so a lost claim
+  drops the holder's mark; "stop plan" for a cloud run held by a routine has no `cloudSession` to message; builders
+  accept messages from any local session (`crossSessionInbound: accept`).
+- Code of plan evals: report.mjs crashes on a malformed results JSON (its open f4).
 - Cleanup of merged `slice/run-*` branches on origin (cloud runs push them), behind its own consent.
 - CI (`.github/workflows/ci.yml`) runs `claude plugin test` only for `*.test.ts(x)`, so slice's `*.test.mjs` never run
   there; a step `node --test plugins/slice/tests/*.test.mjs` would catch script regressions before a release.
