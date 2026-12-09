@@ -101,6 +101,16 @@
   (SendMessage/ListAgents, plan nachrichten); the gardener check does not see gitignored files.
 - Final E2E after the last code change (2268a5a): `claude plugin validate --strict plugins/slice` passed; `node --test
   plugins/slice/tests/*.test.mjs`: 62 tests, 61 pass, 0 fail, 1 skipped (engines test, D1).
+- Second pass over the skipped review findings, fixing what affects correctness: `cleanup.sh` removes a `partial`
+  plan's worktree only without uncommitted changes (a partial plan can be restarted; fixture plan `p-dirty` keeps its
+  worktree and branch); the auto-mode check in `cloud-run.sh` also matches when the result text has escaped quotes
+  before "auto mode" (new test; the old pattern missed such a line, checked by hand); `live.sh ended` refuses a
+  non-numeric days argument with its usage line. Still not changed, with reason: `crossSessionInbound: accept` and
+  the skip of old `stop` commits in `describe` are decisions of plan nachrichten, pinned by its tests (`messages f1`,
+  `messages f5 … skips the msg and stop commits of older versions`); changing them here would weaken a test that
+  the gate guards. The release waiting for the comparison is plan evals' design. CI running the `.mjs` tests is a
+  suggestion (they include real `claude -p` sessions that need a login).
+- Final E2E after the last code change (this commit): `claude plugin validate --strict plugins/slice` passed; `node --test plugins/slice/tests/*.test.mjs`: 63 tests, 62 pass, 0 fail, 1 skipped (engines test, D1).
 - Screens: none. The plan is type library and no feature is marked ui, so no 360/1280 px screenshots apply.
 - Final E2E after the last code change (1af9d31): `claude plugin validate --strict plugins/slice` passed; `node --test
   plugins/slice/tests/*.test.mjs`: 62 tests, 61 pass, 0 fail, 1 skipped (engines test of plan stand-sicherheit, D1).

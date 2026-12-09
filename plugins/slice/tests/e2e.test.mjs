@@ -98,6 +98,13 @@ test('f4 cloud run reports an unchecked auto-mode action instead of retrying', t
   assert.equal(starts, 1)
 })
 
+test('f4 an auto-mode result with quoted words before it is still recognised', t => {
+  const fake = `printf '%s\\n' '{"type":"result","is_error":true,"result":"Could not run \\"git push\\": auto mode could not check it"}'; exit 1`
+  const { out, starts } = supervise(cloudFixture(t), fake)
+  assert.match(out, /FAILED: auto mode could not check an action/)
+  assert.equal(starts, 1)
+})
+
 test('f4 a crash without that result line is still retried', t => {
   const { out, starts } = supervise(cloudFixture(t), 'exit 1')
   assert.match(out, /^FAILED: /)
@@ -763,7 +770,8 @@ function cleanupFixture (t) {
     if (merged) git(dir, 'merge', '-q', '--ff-only', `slice/run-${name}`)
   }
   // p-old-partial's run branch is merged and 10 days old, so its branch goes too once its worktree is gone.
-  const plans = [['p-done', 'done', 'agent'], ['p-run', 'running', 'agent'], ['p-old-partial', 'partial', 'slice/run-old']]
+  const plans = [['p-done', 'done', 'agent'], ['p-run', 'running', 'agent'], ['p-old-partial', 'partial', 'slice/run-old'],
+    ['p-dirty', 'partial', 'slice/run-old']]
   for (const [id, state] of plans) {
     run('mkdir', ['-p', join(dir, '.slice/plans', id)])
     writeFileSync(join(dir, '.slice/plans', id, 'state.json'), `{"state": "${state}"}\n`)
@@ -773,6 +781,7 @@ function cleanupFixture (t) {
   git(dir, 'checkout', '-q', 'main')
   run('mkdir', ['-p', out])
   for (const [id, , from] of plans) git(dir, 'worktree', 'add', '-q', '-b', `slice/run-${id}`, join(out, `run-${id}`), from)
+  writeFileSync(join(out, 'run-p-dirty', 'wip.txt'), 'uncommitted\n')
   for (const [f, days] of [['p-old-worker.jsonl', 20], ['p-new-worker.jsonl', 1], ['p-old-stop', 20]]) {
     writeFileSync(join(out, f), 'x\n')
     run('touch', ['-d', `${days} days ago`, join(out, f)])
@@ -797,9 +806,9 @@ test('wissen f4 cleanup removes stale worktrees, branches and logs, and lists th
   r = run('sh', [script('cleanup.sh'), dir], { env })
   assert.equal(r.code, 0, r.out)
   assert.deepEqual(r.out.trim().split('\n'), expected.map(e => `removed ${e}`))
-  assert.deepEqual(branches(dir), ['agent', 'main', 'slice/run-new', 'slice/run-open', 'slice/run-p-done', 'slice/run-p-run'])
+  assert.deepEqual(branches(dir), ['agent', 'main', 'slice/run-new', 'slice/run-open', 'slice/run-p-dirty', 'slice/run-p-done', 'slice/run-p-run'])
   for (const w of ['run-p-done', 'run-p-old-partial']) assert.equal(existsSync(join(out, w)), false, w)
-  for (const f of ['run-p-run', 'p-new-worker.jsonl', 'p-old-stop']) assert.ok(existsSync(join(out, f)), f)
+  for (const f of ['run-p-run', 'run-p-dirty/wip.txt', 'p-new-worker.jsonl', 'p-old-stop']) assert.ok(existsSync(join(out, f)), f)
   assert.equal(git(dir, 'rev-parse', '--abbrev-ref', 'HEAD'), 'main')
   assert.equal(git(dir, 'status', '--porcelain'), '')
   assert.equal(run('sh', [script('cleanup.sh'), dir], { env }).out, '', 'a second run finds nothing')

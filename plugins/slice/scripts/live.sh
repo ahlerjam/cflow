@@ -256,6 +256,7 @@ case $cmd in
 
   ended)
     days=$id
+    case $days in ''|*[!0-9]*) echo "usage: live.sh ended <dir> <days>" >&2; exit 2 ;; esac
     has_remote || exit 0
     g fetch -q --prune origin "+refs/heads/slice/live-*:refs/slice/live/*" >/dev/null 2>&1 || { echo offline; exit 0; }
     g for-each-ref --format='%(refname:lstrip=3) %(objectname)' refs/slice/live/ | while read -r lid TIP; do

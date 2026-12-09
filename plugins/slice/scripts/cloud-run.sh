@@ -122,7 +122,7 @@ supervise() {
     esac
     # Claude Code 2.1.337+ ends claude -p with is_error when auto mode could not check an action; a retry hits it again.
     if tail -n +$((seen + 1)) "$LOG" | grep '"type" *: *"result"' | tail -n 1 | grep '"is_error" *: *true' \
-      | grep -qi '"result" *: *"[^"]*auto mode'; then
+      | grep -qiE '"result" *: *"([^"\\]|\\.)*auto mode'; then
       release failed
       printf 'FAILED: auto mode could not check an action (plan %s, see %s)\n' "$id" "$LOG" > "$RES"
       exit 0
