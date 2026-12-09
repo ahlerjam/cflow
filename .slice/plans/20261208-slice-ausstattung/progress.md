@@ -45,3 +45,8 @@
   checks the whole `enabledPlugins`, setup and README match. The rest went to `## Later`.
 - /security-review not needed: the diff touches no authentication, secrets, network input or user-submitted data;
   `run-settings.mjs` reads local JSON files only.
+- Spec check after the review: "MCP stays minimal … more servers only per project in the marker" had no feature and
+  was missing; builders loaded every server of the person, about 35 claude.ai connectors included. Now builder and
+  acceptance run with `--strict-mcp-config` (docs: cli-reference, agent-sdk `strictMcpConfig`): Context7 always,
+  Playwright for screens, plus the new marker field `builderMcp`. The f4 session test shows `mcp_servers` = context7
+  only on Claude Code 2.1.311. The gardener still has no `--mcp-config` and loads the person's servers (unchanged).

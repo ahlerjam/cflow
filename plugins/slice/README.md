@@ -245,7 +245,7 @@ The builder only works inside the run worktree, and the agent branch moves only 
   cd <run> && SLICE_RUN=1 SLICE_PLAN=<id> claude -p '<goal>' --output-format stream-json --verbose \
     --model <model> [--fallback-model sonnet] [--advisor <alias>] --effort medium --session-id <uuid> \
     --max-turns <maxTurns> --permission-mode dontAsk --permission-prompts none --settings <settings> \
-    --plugin-dir <slice> [--mcp-config <files>] > <out>/<id>-worker.jsonl 2> <out>/<id>-worker.err
+    --plugin-dir <slice> --strict-mcp-config --mcp-config <files> > <out>/<id>-worker.jsonl 2> <out>/<id>-worker.err
   ```
 
   `--plugin-dir` loads slice from the run control's own directory; a same-named installed copy is replaced, never loaded twice ([plugin name conflicts](https://code.claude.com/docs/en/plugins/loading#name-conflicts)). `--bare` is never used, since it skips hooks and skills. The goal names the feature file and the finish steps:
@@ -447,6 +447,7 @@ The marker `.claude/slice.json` lives in your checkout. Setup writes it and does
 | `changelogDoc` | none | Link to the changelog doc, stored when setup or the first report creates it. |
 | `budgetUsd` | none | Dollar cap for a whole run, only for test runs. |
 | `cloudPluginRef` | `slice--v<version>` | The cflow branch or tag a cloud start clones. Only for testing before a release. |
+| `builderMcp` | none | MCP config files in the repo (paths relative to its root) for servers this project's builders need. Builders and the acceptance load only Context7, the headless Playwright server for screens and these, none of your own, plugin or claude.ai servers. |
 | `builderPlugins` | none | Installed plugins (`name@marketplace`, or a bare name for any marketplace) builders run with besides slice, for example `["frontend-design@anthropic-plugin-directory", "typescript-lsp@claude-plugins-official"]`. Every other installed plugin is off in the builder. Without the field builders keep every installed plugin except superpowers and cockpit; `[]` means slice alone. |
 
 Setup copies `allowedDomains` and `excludedCommands` into `.claude/slice-run.json`, which is what local runs read. After changing them, ask setup to update the run settings.
@@ -515,7 +516,7 @@ The reason is stored in `state.json` and in the report; the skills define no fix
 | Run control | your session, your model | nested `claude -p`, Sonnet | routine session, Sonnet |
 | Profile for builder and acceptance | `.claude/slice-run.json` | `profiles/cloud.json` | `profiles/cloud.json` |
 | Sandbox | yes | no | no |
-| MCP configs | `playwright.json` for screens; `context7.json` when you have no `context7` server | `playwright.json` for screens; `context7.json` always | as in a cloud session |
+| MCP servers (`--strict-mcp-config`) | `context7.json`, `playwright.json` for screens, the marker's `builderMcp`; none of yours | the same | the same |
 | slice comes from | your installed plugin | a cflow clone at `slice--v<version>` | your claude.ai account |
 | Marker | your checkout | written from the task | written from the routine's prompt |
 | Secrets | `.env` or `.worktreeinclude` files, copied | cloud environment variables | cloud environment variables |
@@ -585,7 +586,7 @@ Added
 - Messages (#16): builders carry the plan id as their session name and accept native Claude Code messages. The run control answers a builder's question from the plan or asks you; "tell plan" and stop work for local and cloud runs. Questions and answers are logged under `## Fragen` in `progress.md`.
 - Memory (#17): builders read and write a shared memory in `.slice/wissen/` on the agent branch; `wissen-check.sh` says when a short gardener session tidies it before a plan.
 - Cleanup (#18): `cleanup.sh` removes stale run worktrees, merged run branches, ended live refs and old logs before every plan; "Pflege starten" writes a maintenance plan and never schedules it; setup offers a `REVIEW.md`.
-- Equipment (#19): the marker field `builderPlugins` and `scripts/run-settings.mjs`. Builders run with the chosen plugins plus slice; superpowers and cockpit are off by default. Screens load `frontend-design` (when listed) and `taste`, and read `DESIGN.md` and the design notes in `.slice/wissen/`.
+- Equipment (#19): the marker field `builderPlugins` and `scripts/run-settings.mjs`. Builders run with the chosen plugins plus slice; superpowers and cockpit are off by default. Screens load `frontend-design` (when listed) and `taste`, and read `DESIGN.md` and the design notes in `.slice/wissen/`. MCP stays minimal: builders and the acceptance run with `--strict-mcp-config` and get Context7, Playwright for screens and the marker's `builderMcp` only.
 - Compatibility (#20): the headless Playwright server is pinned to an exact version; cloud builders may run background commands for up to 2 hours; a cloud run reports an action auto mode could not check instead of retrying; a merge conflict goes back to the builder once before a halt; `secrets-check.sh` flags live-looking keys in copied `.env` files.
 - Evals (#21): skill eval cases run in CI on every pull request (20 $ cap, reported, not a merge gate); `evals/harness/` compares two slice versions on three fixture plans, and the release workflow runs it (100 $ cap).
 

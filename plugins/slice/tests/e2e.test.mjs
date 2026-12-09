@@ -1002,7 +1002,7 @@ test('ausstattung f6 the finish step fixes findings in one round, later remarks 
   assert.match(s, /Remaining style or edge-case remarks go to `<plan>\/progress\.md` under `## Later`, not into new commits/)
 })
 
-test('ausstattung f4 a builder with the generated settings starts with slice and the chosen plugins only', { timeout: 180000 }, async t => {
+test('ausstattung f4 a builder with the generated settings starts with slice, the chosen plugins and Context7 only', { timeout: 180000 }, async t => {
   const list = run('claude', ['plugin', 'list', '--json'])
   if (list.code !== 0) {
     t.skip(`claude plugin list failed: ${list.out}`)
@@ -1023,11 +1023,13 @@ test('ausstattung f4 a builder with the generated settings starts with slice and
   // Sandbox off for the same reason as runSettings(): a nested sandbox hangs.
   writeFileSync(join(dir, 'settings.json'), JSON.stringify({ ...JSON.parse(r.stdout), sandbox: { enabled: false } }))
   const p = session(t, dir, 'builder', ['say ok', '--settings', join(dir, 'settings.json'),
-    '--output-format', 'stream-json', '--verbose'])
+    '--strict-mcp-config', '--mcp-config', join(root, 'mcp/context7.json'), '--output-format', 'stream-json', '--verbose'])
   const initLine = () => readOr(join(dir, 'builder.out')).split('\n').find(l => l.includes('"subtype":"init"'))
   assert.ok(await until(initLine, 120000), readOr(join(dir, 'builder.err')))
   p.kill()
-  const plugins = JSON.parse(initLine()).plugins.map(x => x.name)
+  const init = JSON.parse(initLine())
+  assert.deepEqual(init.mcp_servers.map(s => s.name), ['context7'])
+  const plugins = init.plugins.map(x => x.name)
   assert.ok(plugins.includes('slice'), plugins.join(' '))
   assert.ok(plugins.includes('frontend-design'), plugins.join(' '))
   assert.ok(!plugins.includes('superpowers'), plugins.join(' '))
@@ -1066,4 +1068,12 @@ test('ausstattung f1 a bare plugin name in builderPlugins keeps that plugin from
     'cockpit@cflow': false,
     'humanizer@cflow': false
   })
+})
+
+test('ausstattung MCP stays minimal: builders start with --strict-mcp-config, Context7, Playwright and builderMcp', () => {
+  const s = section('skills/run/SKILL.md', '4. Settings file', '5. Start the builder').replace(/\s+/g, ' ')
+  assert.match(s, /`<mcp>` is ` --strict-mcp-config --mcp-config <files>`/)
+  assert.match(s, /always `"\$\{CLAUDE_PLUGIN_ROOT\}\/mcp\/context7\.json"`/)
+  assert.match(s, /each file the marker's `builderMcp` lists/)
+  assert.match(grepLines('README.md', 'builderMcp'), /\| `builderMcp` \| none \|/)
 })

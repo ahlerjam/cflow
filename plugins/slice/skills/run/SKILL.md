@@ -252,13 +252,14 @@ of the agent branch, by `<live> end <agent> <id> <owner> <state>`.
    `claude plugin list --json > <out>/<id>-installed.json && node "${SLICE_PLUGIN_DIR:-${CLAUDE_PLUGIN_ROOT}}/scripts/run-settings.mjs" <repo>/.claude/slice.json <base> <out>/<id>-installed.json > <out>/<id>-settings.tmp && mv <out>/<id>-settings.tmp <out>/<id>-settings.json`.
    It turns off every installed plugin the marker's `builderPlugins` does not list (slice stays on); without the
    field only superpowers and cockpit, whose hooks talk to the person or draw UI. On a failure show its message and
-   start nothing. Builder, resumes and acceptance all use this `<settings>`. Browser: when any feature is marked `ui`, `<mcp>` is
-   ` --mcp-config "${CLAUDE_PLUGIN_ROOT}/mcp/playwright.json"` (a headless Playwright server, tools
-   `mcp__playwright__*`; the profiles switch off the Playwright plugin so no second, headed browser exists).
-   Library docs: when `claude mcp get context7` fails (no `context7` server is configured for the person), or in a
-   cloud session, add `"${CLAUDE_PLUGIN_ROOT}/mcp/context7.json"` to `<mcp>` (Context7 over HTTP; it uses the env var
-   `CONTEXT7_API_KEY` when set and works without it at lower rate limits). Several files go after one `--mcp-config`,
-   separated by spaces. Without either, `<mcp>` is empty.
+   start nothing. Builder, resumes and acceptance all use this `<settings>`.
+   MCP stays minimal: `<mcp>` is ` --strict-mcp-config --mcp-config <files>`, so builder and acceptance load only
+   these servers, none of the person's own, plugin or claude.ai servers. `<files>`, separated by spaces: always
+   `"${CLAUDE_PLUGIN_ROOT}/mcp/context7.json"` (library docs over HTTP; it uses the env var `CONTEXT7_API_KEY` when
+   set and works without it at lower rate limits); when any feature is marked `ui`,
+   `"${CLAUDE_PLUGIN_ROOT}/mcp/playwright.json"` (a headless Playwright server, tools `mcp__playwright__*`; the
+   profiles switch off the Playwright plugin so no second, headed browser exists); and each file the marker's
+   `builderMcp` lists, as `<repo>/<file>` (MCP config files in the repo, for servers this project needs).
 5. Start the builder in `<run>` with Bash, `run_in_background: true` and `timeout: 7200000` (2 hours; the default of
    10 minutes would kill it):
 
