@@ -209,3 +209,8 @@ The `total_cost_usd` of every `result` line in a `/goal` session is the session 
   `--charge` line format; restored the single `read` path (the reviewed 05e56f0 form). Not applied: moving the
   unreadable-log fallback into `score.mjs` (a node crash must still be covered in the shell). The removed result
   fields stay removed.
+- Final code 50da51d (`run.sh` identical to 05e56f0, `score.mjs` as in 2aa8298): full E2E right after its commit,
+  39 pass, 0 fail, 1 skipped; acceptance paths checked again: `--max-cost-usd x` gives the usage line and exit 1,
+  `report.mjs /tmp/gibt-es-nicht` says "not a folder" and exits 1, and a real f5 run under `LC_ALL=de_DE.UTF-8`
+  (see the run's output in the session) passed; `/code-review medium 2aa8298..50da51d`: no new bug (the remaining
+  points were kept before); `/security-review` on 50da51d: no findings.
