@@ -303,3 +303,5 @@ The `total_cost_usd` of every `result` line in a `/goal` session is the session 
   set shared with `fail()` (cannot be imported, report.mjs runs on import) and suggested going back to two inline
   literals (the previous round asked for one list; kept). The altitude agent did not report back and was stopped;
   judged directly: one list, two regexes (fold and count) is the right depth. No change.
+- The altitude agent reported after all: it suggests sharing the fold with the test. Not applied: report.mjs runs on
+  import, and a separate module only for a test copy of one regex would change production code for no behaviour.
