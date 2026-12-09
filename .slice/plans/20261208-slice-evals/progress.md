@@ -246,3 +246,9 @@ The `total_cost_usd` of every `result` line in a `/goal` session is the session 
   the fixtures with `cpSync`. Not applied: dropping the field check (a valid but wrong file would otherwise crash
   later with a raw TypeError, the acceptance failure again), writing results via a temp file in `run.sh`
   (`run.sh` already removes the file when scoring fails).
+- `/code-review medium 3b58914..HEAD`; applied: V8 quotes the broken source with its newlines in the parse error,
+  so a multi-line broken file gave a multi-line message; whitespace is now collapsed, the error stays one line.
+  Tests for a multi-line broken file and a valid object with a wrongly typed score. Correction to the note above:
+  the usage line keeps its own form without the `report.mjs:` prefix; every other error goes through `fail()`.
+  Not applied: skipping a broken file instead of stopping (acceptance asks for a non-zero exit), checking every
+  field `score.mjs` writes, value ranges of the scores.

@@ -29,7 +29,8 @@ function readResult (file) {
   try {
     r = JSON.parse(text)
   } catch (e) {
-    fail(`${file} is not valid JSON (${e.message})`)
+    // V8 quotes the broken source in its message, newlines included; the error stays one line.
+    fail(`${file} is not valid JSON (${e.message.replace(/\s+/g, ' ')})`)
   }
   if (typeof r?.fixture !== 'string' || !['base', 'head'].includes(r.version) || !isScore(r.e2e) || !isScore(r.hidden)) {
     fail(`${file} is not a harness result (needs fixture, version base|head, e2e and hidden scores)`)

@@ -876,7 +876,10 @@ test('wissen f6 setup offers a REVIEW.md from a short template, written only aft
 
 for (const [what, content, message] of [
   ['cut off', '{"fixture": "cli", "versi', /is not valid JSON \(/],
-  ['non-result', '[1]', /is not a harness result \(needs fixture, version base\|head, e2e and hidden scores\)/]
+  ['multi-line broken', '{\n"fixture": x\n}', /is not valid JSON \(/],
+  ['non-result', '[1]', /is not a harness result \(needs fixture, version base\|head, e2e and hidden scores\)/],
+  ['wrongly typed', '{"fixture":"cli","version":"head","e2e":{"passed":"2","total":2},"hidden":{"passed":1,"total":2}}',
+    /is not a harness result/]
 ]) {
   test(`evals f4 a ${what} result file is named in one line, exit 1`, t => {
     const d = tmp(t)
