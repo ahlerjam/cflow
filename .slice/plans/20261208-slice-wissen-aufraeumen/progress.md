@@ -69,6 +69,10 @@
   without findings: cleanup's worktree, branch, live-ref and log deletion (fixed prefixes, `--force-with-lease`,
   `find -maxdepth 1 -type f`), wissen-check (read-only, prints file names only), `'\''` quoting in `<GARDEN>`.
   Below the bar, not changed: a log file name with a newline in `<out>`; repos with the same directory name share a cache.
+- Screens: none. The plan is type library and no feature is marked ui, so no 360/1280 px screenshots apply.
+- Final E2E after the last code change (1af9d31): `claude plugin validate --strict plugins/slice` passed; `node --test
+  plugins/slice/tests/*.test.mjs`: 62 tests, 61 pass, 0 fail, 1 skipped (engines test of plan stand-sicherheit, D1).
+  All 8 tests of this plan (`wissen f1`–`f6`) pass.
 
 ## Needs decision
 
