@@ -282,3 +282,7 @@ The `total_cost_usd` of every `result` line in a `/goal` session is the session 
   folds U+0085, U+2028 and U+2029 (checked: a raw U+2028 no longer reaches the output). Not applied: an
   independent literal expectation (the mutation checks above show the comparison catches wrong folds), stderr
   noise from NODE_OPTIONS, merging the two tests that share the broken content.
+- `/code-review medium 89eaffb..HEAD`; applied (tests only): the exact-message test folds with the same separator
+  set as `fail()`, a U+2028 case was added (checked: it fails with the old CR/LF-only folding) and the one-line
+  check counts U+0085/U+2028/U+2029 as breaks. Not applied: `process.execPath` in the other report tests, stderr
+  noise from NODE_OPTIONS, folding paths differently from parse messages, exporting the fold helper.

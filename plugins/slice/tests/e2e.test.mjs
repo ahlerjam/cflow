@@ -882,6 +882,7 @@ const harnessResult = changes => JSON.stringify({
 for (const [what, content, message] of [
   ['cut off', '{"fixture": "cli", "versi', /is not valid JSON \(/],
   ['LF, CRLF and CR broken', '{\n"fixture":\r\n x\r}', /is not valid JSON \(.+\)$/],
+  ['U+2028 broken', '{"fixture":\u2028 x}', /is not valid JSON \(.+\)$/],
   ['non-result', '[1]', /is not a harness result \(needs /],
   ['wrongly typed', harnessResult({ e2e: { passed: '2', total: 2 } }), /is not a harness result/],
   ['cost as text', harnessResult({ costUsd: '0.5' }), /is not a harness result/]
@@ -893,7 +894,7 @@ for (const [what, content, message] of [
     writeFileSync(bad, content)
     const r = run('node', [harness('report.mjs'), d])
     assert.equal(r.code, 1)
-    assert.equal(r.out.split(/[\r\n]+/).filter(Boolean).length, 1, JSON.stringify(r.out))
+    assert.equal(r.out.split(/[\r\n\u0085\u2028\u2029]+/).filter(Boolean).length, 1, JSON.stringify(r.out))
     assert.ok(r.out.startsWith(`report.mjs: ${bad} `), r.out)
     assert.match(r.out.trim(), message)
     assert.doesNotMatch(r.out, /\n\s+at /)
@@ -912,7 +913,7 @@ test('evals f4 a broken result file is quoted as node reports it, line breaks fo
   // The same node binary as this test, so both produce the same parse message.
   const r = run(process.execPath, [harness('report.mjs'), d])
   assert.equal(r.code, 1)
-  assert.equal(r.out, `report.mjs: ${bad} is not valid JSON (${parseError.replace(/\s*[\r\n]\s*/g, ' ')})\n`)
+  assert.equal(r.out, `report.mjs: ${bad} is not valid JSON (${parseError.replace(/\s*[\r\n\u0085\u2028\u2029]\s*/g, ' ')})\n`)
 })
 
 test('evals f4 a valid harness result built from a fixture still reports', t => {
