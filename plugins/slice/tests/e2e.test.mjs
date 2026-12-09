@@ -180,6 +180,14 @@ test('f6 a value with invalid UTF-8 bytes is not printed in a UTF-8 locale', t =
   assert.equal(r.out, `secrets-check: ${env}: KEY looks like a live key\n`)
 })
 
+test('f6 a live key in a last line without a newline is flagged', t => {
+  const env = join(tmp(t), '.env')
+  writeFileSync(env, 'EMPTY=\nGITHUB_TOKEN=ghp_abc')
+  const r = run('sh', [script('secrets-check.sh'), env])
+  assert.equal(r.code, 0)
+  assert.equal(r.out, `secrets-check: ${env}: GITHUB_TOKEN looks like a live key\n`)
+})
+
 test('f6 a missing file is reported and exits 0', t => {
   const missing = join(tmp(t), 'nope.env')
   const r = run('sh', [script('secrets-check.sh'), missing])
