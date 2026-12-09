@@ -1136,6 +1136,19 @@ test('loop f1 rejections before a new commit, below the limit or without a log d
   assert.match(readFileSync(`${f.log}.stops`, 'utf8'), / 5\n$/)
 })
 
+test('loop f4 watch stops at 8 rejections in one builder call, even with commits in between', t => {
+  const f = loopFixture(t, 8)
+  writeFileSync(`${f.log}.stops`, 'deadbeef 7\n')
+  assert.equal(f.watch().out.trim(), 'looping 8', 'a new HEAD does not reset the cap')
+  assert.match(readFileSync(join(f.d, 'p1-loop'), 'utf8'), /^stop hook rejected the end 8 times in this builder call: round 8: /)
+  const g = loopFixture(t, 7)
+  assert.equal(g.watch().out.trim(), 'running')
+  assert.equal(g.watch({ SLICE_STOP_MAX: '7' }).out.trim(), 'looping 7')
+  const readme = readFileSync(join(root, 'README.md'), 'utf8')
+  assert.match(readme, /\| `SLICE_STOP_MAX` \| you, optional \|.*default 8 \|/)
+  assert.match(runSkill(), /or 8 in this builder call, it ends the builder/)
+})
+
 test('loop f2 the run control halts on the loop mark and never resumes it', () => {
   const s = runSkill()
   assert.match(s, /SLICE_WATCH_LOG=<out>\/<id>-worker\.jsonl <live> watch/)

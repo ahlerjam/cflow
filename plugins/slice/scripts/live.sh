@@ -12,8 +12,9 @@
 # watch looks for a process whose command line holds SLICE_WATCH_PROC (default <owner>); alive prints alive or
 # gone for <process>, kill ends it. Other live.sh calls and the caller's own shells never count.
 # With SLICE_WATCH_LOG (the builder's stream-json file) watch also counts the stop hook's rejections ("Stop hook
-# feedback") since the last new commit in <dir>; at SLICE_STOP_LIMIT (default 3) it ends the builder, writes the
-# reason to <log without -worker.jsonl>-loop and prints looping <n>. The count lives in <log>.stops across calls.
+# feedback") since the last new commit in <dir>; at SLICE_STOP_LIMIT (default 3), or at SLICE_STOP_MAX (default 8)
+# rejections in the log at all (one builder call; commits do not reset it), it ends the builder, writes the reason to
+# <log without -worker.jsonl>-loop and prints looping <n>. The count lives in <log>.stops across calls.
 # ended lists the ids whose ref ended more than <days> days ago (one fetch); drop deletes an ended ref on origin,
 # only while it is unchanged (exit 3 when it is not ended).
 # Without an origin remote nothing is held: status prints none.
@@ -21,6 +22,7 @@
 STALE=${SLICE_STALE_S:-900}
 POLL=${SLICE_POLL_S:-20}
 STOP_LIMIT=${SLICE_STOP_LIMIT:-3}
+STOP_MAX=${SLICE_STOP_MAX:-8}
 BEAT=${SLICE_BEAT_S:-120}
 RETRY=${SLICE_LIVE_RETRY_S:-5}
 GIT_TERMINAL_PROMPT=0
@@ -32,7 +34,7 @@ export GIT_HTTP_LOW_SPEED_LIMIT GIT_HTTP_LOW_SPEED_TIME
 export GIT_TERMINAL_PROMPT GIT_AUTHOR_NAME GIT_AUTHOR_EMAIL GIT_COMMITTER_NAME GIT_COMMITTER_EMAIL
 
 if [ $# -lt 3 ]; then
-  sed -n '2,19p' "$0" >&2
+  sed -n '2,20p' "$0" >&2
   exit 2
 fi
 cmd=$1 dir=$2 id=$3
@@ -163,13 +165,18 @@ builder_pids() {
   done
 }
 
-# Rejections of the stop hook since the last new commit in <dir>. Prints looping <n> and returns 1 at STOP_LIMIT.
-# <log>.stops holds "<HEAD> <count at that HEAD>"; a new HEAD or a shorter log (a resume rewrites it) resets it.
+# Rejections of the stop hook: STOP_LIMIT in a row since the last new commit in <dir>, or STOP_MAX in the log at
+# all (the log holds one builder call; a resume rewrites it). Prints looping <n> and returns 1 at either.
+# <log>.stops holds "<HEAD> <count at that HEAD>"; a new HEAD or a shorter log resets it.
 loop_check() {
   log=$SLICE_WATCH_LOG
   [ -n "$log" ] && [ -f "$log" ] || return 0
   head=$(g rev-parse -q --verify HEAD) || return 0
   n=$(grep -c '"text":"Stop hook feedback:' "$log")
+  if [ "$n" -ge "$STOP_MAX" ]; then
+    loop_stop "$n" "$n times in this builder call"
+    return 1
+  fi
   base_head= base_n=
   [ -f "$log.stops" ] && read -r base_head base_n < "$log.stops"
   case $base_n in ''|*[!0-9]*) base_head= ;; esac
@@ -178,13 +185,17 @@ loop_check() {
     return 0
   fi
   [ $((n - base_n)) -ge "$STOP_LIMIT" ] || return 0
+  loop_stop "$((n - base_n))" "$((n - base_n)) times without a new commit"
+  return 1
+}
+
+# loop_stop <n> <how>: writes the loop mark with the hook's last reason and prints looping <n>.
+loop_stop() {
   # The hook's last reason, after the repeated goal text: up to 300 characters, as one line.
   why=$(grep '"text":"Stop hook feedback:' "$log" | tail -1 | sed -e 's/.*"text":"Stop hook feedback:.*\]: *//' \
     -e 's/"}\].*//' -e 's/\\n/ /g' -e 's/\\"/"/g' | cut -c1-300)
-  printf 'stop hook rejected the end %s times without a new commit: %s\n' "$((n - base_n))" "$why" \
-    > "${log%-worker.jsonl}-loop"
-  printf 'looping %s\n' "$((n - base_n))"
-  return 1
+  printf 'stop hook rejected the end %s: %s\n' "$2" "$why" > "${log%-worker.jsonl}-loop"
+  printf 'looping %s\n' "$1"
 }
 
 case $cmd in
@@ -304,7 +315,7 @@ case $cmd in
     ;;
 
   *)
-    sed -n '2,19p' "$0" >&2
+    sed -n '2,20p' "$0" >&2
     exit 2
     ;;
 esac

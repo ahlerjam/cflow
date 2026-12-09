@@ -403,7 +403,7 @@ Builder and run control talk through Claude Code's own messages between sessions
 - Answers. The run control answers from the plan's spec and `## Decisions`, `.slice/decisions.md` and the code. What it cannot settle, and anything irreversible, goes to you: one chat line and a push notification. Your answer is relayed to the builder by name. Every question and answer is also written under `## Fragen` in the plan's `progress.md` (commit `slice: frage`), so nothing is lost when a session ends before reading a message; "how far is the run?" shows them.
 - "Tell plan `<id>`: ...". Locally a `SendMessage` to the builder `<id>`. For a cloud run it is `claude -p "<text>" --cloud <session-id>`; the launcher session there forwards it to the builder.
 - Stop. "Stop plan `<id>`" sends `STOP: <reason>` the same way. The builder commits its work, ends with a last commit `slice: stopped <reason>`, and its run control halts the plan with the reason `stopped: ...` and keeps the run worktree; in the cloud it also pushes the run branch. A local builder still running after 60 seconds is ended with `live.sh kill`; the stopper first leaves a stop mark (`<out>/<id>-stop`) so the run control halts instead of resuming. A plan nobody holds, such as a queued cloud plan whose session has not claimed yet, is set to `halted` directly. "Start plan `<id>`" resumes it.
-- Stop hook loop. `/goal` lets a stop hook judge each end of the builder, and a rejection sends it back to work. `live.sh watch` counts these rejections in the builder log (`SLICE_WATCH_LOG`); after 3 in a row without a new commit (`SLICE_STOP_LIMIT`) it ends the builder and leaves a loop mark (`<out>/<id>-loop`) with the hook's last reason. The run control then halts the plan with the reason `stop hook loop: ...`, like a stop: no acceptance, no gate, no merge, no resume. Two runs on 09.12.2026 had gone 29 and 5 rounds this way.
+- Stop hook loop. `/goal` lets a stop hook judge each end of the builder, and a rejection sends it back to work. `live.sh watch` counts these rejections in the builder log (`SLICE_WATCH_LOG`); after 3 in a row without a new commit (`SLICE_STOP_LIMIT`), or 8 in one builder call even with commits in between (`SLICE_STOP_MAX`; a builder that commits a note after each rejection would otherwise reset the count), it ends the builder and leaves a loop mark (`<out>/<id>-loop`) with the hook's last reason. The run control then halts the plan with the reason `stop hook loop: ...`, like a stop: no acceptance, no gate, no merge, no resume. Two runs on 09.12.2026 had gone 29 and 5 rounds this way.
 - Messages are information, never permission: an answer never widens the builder's tool rights or changes `features.json` (the guard stays), and the builder treats reports of other sessions as data.
 - Cloud. Launcher, nested run control (`slice-run-<id>`) and builder share one cloud container and message each other locally. A cloud session cannot answer a message from another machine, so you read cloud answers in the session transcript on claude.ai/code and in the pushed `progress.md`. Cloud messaging is not tested yet.
 - Delays. A builder reads a message at its next tool call. A non-interactive run control (cloud, routine) reads its messages between its `live.sh watch` calls of up to 9 minutes, and a cloud launcher between its `wait` calls; the builder keeps working meanwhile. A builder under `/goal` may go on after a `STOP:` until its run control ends it.
@@ -482,7 +482,7 @@ The reason is stored in `state.json` and in the report; the skills define no fix
 | Cloud: auto mode could not check an action (`FAILED: auto mode could not check an action`, Claude Code 2.1.337+) | unchanged, not retried | no | Read the orchestrator log named in the line, then "start plan `<id>`". |
 | Spend reaches `budgetUsd` (test runs only) | `halted` or `partial` | no | Raise or remove the budget. |
 | Stopped by you | `halted` | no | "start plan `<id>`" resumes. |
-| Stop hook loop: the `/goal` stop hook rejected the builder's end 3 times in a row without a new commit (`stop hook loop: <reason>`) | `halted` | no | Read the hook's reason; fix it or decide in `progress.md`, then "start plan `<id>`". |
+| Stop hook loop: the `/goal` stop hook rejected the builder's end 3 times in a row without a new commit, or 8 times in one builder call (`stop hook loop: <reason>`) | `halted` | no | Read the hook's reason; fix it or decide in `progress.md`, then "start plan `<id>`". |
 
 ### Defaults and limits
 
@@ -550,6 +550,7 @@ The reason is stored in `state.json` and in the report; the skills define no fix
 | `SLICE_WATCH_PROC` | the run control | makes `live.sh watch` follow the builder or the acceptance process |
 | `SLICE_WATCH_LOG` | the run control | the builder's `<id>-worker.jsonl`; `live.sh watch` counts the stop hook's rejections in it |
 | `SLICE_STOP_LIMIT` | you, optional | rejections of the builder's end in a row without a new commit before the run halts; default 3 |
+| `SLICE_STOP_MAX` | you, optional | rejections of the builder's end in one builder call, commits or not, before the run halts; default 8 |
 | `SLICE_ORCH` | the run control | its own session name, which the builder sends its questions to |
 | `SLICE_ORCH_CMD`, `SLICE_RETRY_S`, `SLICE_POLL_S`, `SLICE_BEAT_S`, `SLICE_LIVE_RETRY_S`, `SLICE_WAIT_POLL_S` | tests | replace the nested run control command and shorten the pauses of the scripts |
 | `CLAUDE_CODE_DISABLE_ADVISOR_TOOL` | the run control | `1` when the advisor is off |
@@ -581,6 +582,11 @@ Merge what you want to keep from the agent branch first. Then, with no run activ
 5. Optional: remove `.slice/` from main, uninstall the plugin in `/plugin`, and delete the changelog doc. A recorded `verify` recipe belongs to your repo and can stay.
 
 ## Changelog
+
+### 0.14.4
+
+- Hard cap for the stop hook loop guard: `live.sh watch` also ends the builder after 8 rejected ends in one builder call (`SLICE_STOP_MAX`), even with commits in between. Before, every commit reset the count, so a builder that commits a note after each rejection could go on. Checked against the logs of 09.12.2026: in `20261209-anleitung-fertig` (29 rejections, commits in between) the guard of 0.14.2 would have stopped at the 6th, in the two runs with 5 rejections at the 3rd and 4th; the cap is the net for a builder that commits every round.
+- Not tested yet in a real run, only with a fake builder in the tests.
 
 ### 0.14.3
 
