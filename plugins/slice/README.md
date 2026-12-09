@@ -447,8 +447,11 @@ The marker `.claude/slice.json` lives in your checkout. Setup writes it and does
 | `changelogDoc` | none | Link to the changelog doc, stored when setup or the first report creates it. |
 | `budgetUsd` | none | Dollar cap for a whole run, only for test runs. |
 | `cloudPluginRef` | `slice--v<version>` | The cflow branch or tag a cloud start clones. Only for testing before a release. |
+| `builderPlugins` | none | Installed plugins (`name@marketplace`) builders run with besides slice, for example `["frontend-design@anthropic-plugin-directory", "typescript-lsp@claude-plugins-official"]`. Every other installed plugin is off in the builder. Without the field builders keep every installed plugin except superpowers and cockpit; `[]` means slice alone. |
 
 Setup copies `allowedDomains` and `excludedCommands` into `.claude/slice-run.json`, which is what local runs read. After changing them, ask setup to update the run settings.
+
+Setup proposes `builderPlugins` from `claude plugin list --json`: plugins that bring only skills and the language server plugins (`*-lsp`). It leaves out plugins whose hooks ask you or draw UI (superpowers, cockpit), because a builder has nobody to answer, and plugins that only add an MCP server, because every tool definition costs context; builders get the headless Playwright server and Context7 from slice. It writes the list only after you agree.
 
 ### Plan state fields
 
@@ -521,7 +524,7 @@ The reason is stored in `state.json` and in the report; the skills define no fix
 
 ### Run profiles
 
-`profiles/run.json` is the base of `.claude/slice-run.json`. `profiles/cloud.json` has the same permissions and environment, without the sandbox and without `worktree.bgIsolation`, and is used as it is. Only `cloud.json` sets `BASH_DEFAULT_BACKGROUND_TIMEOUT_MS=7200000` (Claude Code 2.1.336+), so cloud builders may run background commands for up to 2 hours.
+`profiles/run.json` is the base of `.claude/slice-run.json`. Before each run, `scripts/run-settings.mjs <marker> <base-profile> <installed.json>` writes the builder's settings: the base (`.claude/slice-run.json`, or `profiles/cloud.json` in the cloud) plus `enabledPlugins` false for every installed plugin (`claude plugin list --json`) not in `builderPlugins`. slice always stays on. `profiles/cloud.json` has the same permissions and environment, without the sandbox and without `worktree.bgIsolation`, and is used as it is. Only `cloud.json` sets `BASH_DEFAULT_BACKGROUND_TIMEOUT_MS=7200000` (Claude Code 2.1.336+), so cloud builders may run background commands for up to 2 hours.
 
 | Setting | Value | Why |
 | :- | :- | :- |
@@ -529,7 +532,7 @@ The reason is stored in `state.json` and in the report; the skills define no fix
 | `permissions.deny` | see [Safety](#safety) | no pushes, publishing, web access or credential files |
 | `sandbox` | on, `failIfUnavailable`, `strictAllowlist`, local binding allowed | local only |
 | `worktree.bgIsolation` | `none` | background work edits the run worktree directly; local only |
-| `enabledPlugins` | `playwright@claude-plugins-official: false` | no second, headed browser |
+| `enabledPlugins` | `playwright@claude-plugins-official: false`, plus every installed plugin not in `builderPlugins` (added per run) | no second, headed browser; builders get only the chosen plugins |
 | `skillOverrides` | `verify: user-invocable-only` | your `verify` skill does not run before every builder commit |
 | `crossSessionInbound` | `accept` | the builder receives hints, answers and stops from the run control and the person |
 | `env` | `SLICE_RUN=1`, `DISABLE_AUTOUPDATER=1`, `CLAUDE_CODE_RETRY_WATCHDOG=1`, `CLAUDE_CODE_RETRY_WATCHDOG_MAX_USAGE_LIMIT_WAIT_MS=18000000` | marks the run session, no updates mid-run, retries through outages and usage limits |

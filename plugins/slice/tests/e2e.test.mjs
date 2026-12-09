@@ -967,3 +967,12 @@ test('ausstattung f1 an unreadable input is named, wrong arguments print the usa
   assert.equal(u.code, 2)
   assert.match(u.out, /^usage: run-settings\.mjs <marker> <base-profile> <installed\.json>/)
 })
+
+test('ausstattung f2 setup proposes the builder plugin list after consent, the README documents the field', () => {
+  const s = grepLines('skills/setup/SKILL.md', 'builderPlugins')
+  for (const re of [/claude plugin list --json/, /only skills/, /language server plugins/,
+    /Leave out plugins with hooks that ask the person or draw UI \(superpowers, cockpit/, /only after consent/]) {
+    assert.match(s, re)
+  }
+  assert.match(grepLines('README.md', 'builderPlugins'), /\| `builderPlugins` \| none \| Installed plugins/)
+})

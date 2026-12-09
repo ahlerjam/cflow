@@ -19,7 +19,7 @@
         "Run `grep -n 'builderPlugins' plugins/slice/skills/setup/SKILL.md plugins/slice/README.md`",
         "Sees setup read `claude plugin list --json`, propose skills-only plugins and language servers, leave out plugins with conversational hooks, and write the list after consent; README documents the field"
       ],
-      "passes": false
+      "passes": true
     },
     {
       "id": "f3",
