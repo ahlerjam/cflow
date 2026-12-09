@@ -929,3 +929,41 @@ test('evals f4 a valid harness result built from a fixture still reports', t => 
   assert.equal(r.code, 0, r.out)
   assert.match(r.stdout, /2 trial\(s\) for base, 3 for head/)
 })
+
+const builderSettings = (marker, installed = 'installed.json') => {
+  const fx = name => join(root, 'tests/fixtures/run-settings', name)
+  return run('node', [script('run-settings.mjs'), fx(marker), join(root, 'profiles/run.json'), fx(installed)])
+}
+
+test('ausstattung f1 builder settings enable only the chosen plugins and slice', () => {
+  const r = builderSettings('marker-chosen.json')
+  assert.equal(r.code, 0, r.out)
+  const settings = JSON.parse(r.stdout)
+  assert.deepEqual(settings.enabledPlugins, {
+    'playwright@claude-plugins-official': false,
+    'superpowers@anthropic-plugin-directory': false,
+    'cockpit@cflow': false,
+    'humanizer@cflow': false
+  })
+  const { enabledPlugins, ...rest } = JSON.parse(readFileSync(join(root, 'profiles/run.json'), 'utf8'))
+  assert.deepEqual({ ...settings, enabledPlugins: undefined }, { ...rest, enabledPlugins: undefined })
+})
+
+test('ausstattung f1 a marker without builderPlugins turns off superpowers and cockpit only', () => {
+  const r = builderSettings('marker-plain.json')
+  assert.equal(r.code, 0, r.out)
+  assert.deepEqual(JSON.parse(r.stdout).enabledPlugins, {
+    'playwright@claude-plugins-official': false,
+    'superpowers@anthropic-plugin-directory': false,
+    'cockpit@cflow': false
+  })
+})
+
+test('ausstattung f1 an unreadable input is named, wrong arguments print the usage line', () => {
+  const r = builderSettings('marker-chosen.json', 'missing.json')
+  assert.equal(r.code, 1)
+  assert.match(r.out, /cannot read .*missing\.json/)
+  const u = run('node', [script('run-settings.mjs')])
+  assert.equal(u.code, 2)
+  assert.match(u.out, /^usage: run-settings\.mjs <marker> <base-profile> <installed\.json>/)
+})

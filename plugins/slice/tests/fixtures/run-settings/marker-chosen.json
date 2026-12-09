@@ -1,0 +1,4 @@
+{
+  "testCommand": "node --test",
+  "builderPlugins": ["frontend-design@anthropic-plugin-directory"]
+}

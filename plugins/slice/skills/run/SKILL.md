@@ -246,8 +246,13 @@ of the agent branch, by `<live> end <agent> <id> <owner> <state>`.
    the copied files: it names each variable whose value looks like a live production key, never the value. Show its
    lines to the person once, as a warning; they do not stop the run. Not in a cloud session: there the environment's
    variables apply.
-4. Settings file: `<repo>/.claude/slice-run.json`, except when the env var `CLAUDE_CODE_REMOTE` is `true` (cloud VM, no
-   sandbox): then `${CLAUDE_PLUGIN_ROOT}/profiles/cloud.json`. Browser: when any feature is marked `ui`, `<mcp>` is
+4. Settings file: the base is `<repo>/.claude/slice-run.json`, except when the env var `CLAUDE_CODE_REMOTE` is `true`
+   (cloud VM, no sandbox): then `${CLAUDE_PLUGIN_ROOT}/profiles/cloud.json`. `<settings>` is
+   `<out>/<id>-settings.json`, written from the base in one Bash call:
+   `claude plugin list --json > <out>/<id>-installed.json && node "${SLICE_PLUGIN_DIR:-${CLAUDE_PLUGIN_ROOT}}/scripts/run-settings.mjs" <repo>/.claude/slice.json <base> <out>/<id>-installed.json > <out>/<id>-settings.json`.
+   It turns off every installed plugin the marker's `builderPlugins` does not list (slice stays on); without the
+   field only superpowers and cockpit, whose hooks talk to the person or draw UI. On a failure show its message and
+   start nothing. Builder, resumes and acceptance all use this `<settings>`. Browser: when any feature is marked `ui`, `<mcp>` is
    ` --mcp-config "${CLAUDE_PLUGIN_ROOT}/mcp/playwright.json"` (a headless Playwright server, tools
    `mcp__playwright__*`; the profiles switch off the Playwright plugin so no second, headed browser exists).
    Library docs: when `claude mcp get context7` fails (no `context7` server is configured for the person), or in a

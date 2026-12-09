@@ -10,7 +10,7 @@
         "Run it with a marker without `builderPlugins`",
         "Sees superpowers and cockpit `false` by default"
       ],
-      "passes": false
+      "passes": true
     },
     {
       "id": "f2",
