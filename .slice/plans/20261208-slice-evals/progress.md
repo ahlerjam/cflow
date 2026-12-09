@@ -256,3 +256,8 @@ The `total_cost_usd` of every `result` line in a `/goal` session is the session 
   TypeError, so the check now also requires `trial`, `costUsd`, `minutes`, `questions`, `changedLines` as numbers;
   the one-line rule moved into `fail()` and replaces only line breaks (spaces in quoted JSON stay). Tests pin the
   exact one-line text and cover a text cost. Not applied: escaping `|` in fixture names (the harness names them).
+- `/code-review medium 8ca742e..HEAD`; applied: `fail()` also folds a lone carriage return; the multi-line test no
+  longer pins V8's wording (Node versions differ) and uses CRLF; the wrongly-typed and text-cost cases are built
+  from a parsed fixture, so they test only the one bad field, with a check that the unchanged fixture reports.
+  Not applied: a file missing a number field stops the report (acceptance asks for a non-zero exit on a broken
+  file), type checks for `ref`/`profile` (the harness writes them), line breaks in file paths.

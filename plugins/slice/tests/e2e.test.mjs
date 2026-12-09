@@ -874,14 +874,16 @@ test('wissen f6 setup offers a REVIEW.md from a short template, written only aft
   assert.match(template, /at most five Nits/)
 })
 
+const harnessResult = changes => JSON.stringify({
+  ...JSON.parse(readFileSync(join(root, 'tests/fixtures/harness-results/cli-head-1.json'), 'utf8')), ...changes
+})
+
 for (const [what, content, message] of [
   ['cut off', '{"fixture": "cli", "versi', /is not valid JSON \(/],
-  ['multi-line broken', '{\n"fixture": x\n}', /is not valid JSON \(Unexpected token 'x', "\{ "fixture": x \}" is not valid JSON\)$/m],
+  ['multi-line broken', '{\r\n"fixture": x\r\n}', /is not valid JSON \(.*x.*\)$/],
   ['non-result', '[1]', /is not a harness result \(needs fixture, version base\|head, e2e and hidden scores, trial, costUsd, minutes, questions, changedLines\)/],
-  ['wrongly typed', '{"fixture":"cli","version":"head","e2e":{"passed":"2","total":2},"hidden":{"passed":1,"total":2}}',
-    /is not a harness result/],
-  ['cost as text', readFileSync(join(root, 'tests/fixtures/harness-results/cli-head-1.json'), 'utf8').replace(/"costUsd": [0-9.]+/, '"costUsd": "0.5"'),
-    /is not a harness result/]
+  ['wrongly typed', harnessResult({ e2e: { passed: '2', total: 2 } }), /is not a harness result/],
+  ['cost as text', harnessResult({ costUsd: '0.5' }), /is not a harness result/]
 ]) {
   test(`evals f4 a ${what} result file is named in one line, exit 1`, t => {
     const d = tmp(t)
@@ -890,9 +892,16 @@ for (const [what, content, message] of [
     writeFileSync(bad, content)
     const r = run('node', [harness('report.mjs'), d])
     assert.equal(r.code, 1)
-    assert.equal(r.out.split('\n').filter(Boolean).length, 1, r.out)
+    assert.equal(r.out.split(/[\r\n]+/).filter(Boolean).length, 1, JSON.stringify(r.out))
     assert.ok(r.out.startsWith(`report.mjs: ${bad} `), r.out)
-    assert.match(r.out, message)
+    assert.match(r.out.trim(), message)
     assert.doesNotMatch(r.out, /\n\s+at /)
   })
 }
+
+test('evals f4 a valid harness result built from a fixture still reports', t => {
+  const d = tmp(t)
+  cpSync(join(root, 'tests/fixtures/harness-results'), d, { recursive: true })
+  writeFileSync(join(d, 'cli-head-3.json'), harnessResult({ trial: 3 }))
+  assert.equal(run('node', [harness('report.mjs'), d]).code, 0)
+})
