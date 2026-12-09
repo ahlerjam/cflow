@@ -214,3 +214,7 @@ The `total_cost_usd` of every `result` line in a `/goal` session is the session 
   `report.mjs /tmp/gibt-es-nicht` says "not a folder" and exits 1, and a real f5 run under `LC_ALL=de_DE.UTF-8`
   (see the run's output in the session) passed; `/code-review medium 2aa8298..50da51d`: no new bug (the remaining
   points were kept before); `/security-review` on 50da51d: no findings.
+- The real f5 run on 50da51d reported 8.00 $ (real cost 1.78 $): claude wrote a `command_lifecycle` line after its
+  final result line, so the head run counted as "not ended on its result line" and was charged its whole budget
+  (7.08 $). f5 set back to false. Fix: `endedWithResult` looks at the last conversation message (assistant, user or
+  result), not at status lines after it; the real log now charges 0.86 $. Test for a status line after the result.

@@ -451,3 +451,11 @@ exit 1
   assert.ok(r.out.includes('cli-base-1: claude made no model call (bad path C:\\\\x\\tend\\\\), run left out'), r.out)
   assert.match(r.out, /no run was scored, no report, total cost \$0/)
 })
+
+test('evals f5 status lines after the final result line keep the reported cost', t => {
+  const { r } = harnessWithFakeClaude(t, () => `echo '{"type":"result","subtype":"success","is_error":false,"total_cost_usd":0.5}'
+echo '{"type":"command_lifecycle"}'
+`)
+  assert.equal(r.code, 0, r.out)
+  assert.match(r.out, /total cost \$1\.00/)
+})

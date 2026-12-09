@@ -15,8 +15,9 @@ function readLog (log) {
   return {
     messages,
     costUsd: result?.total_cost_usd ?? 0,
-    // In a /goal session every turn ends with a result line; only a final one holds the session's whole cost.
-    endedWithResult: messages.at(-1)?.type === 'result',
+    // In a /goal session every turn ends with a result line; only a final one holds the session's whole cost. Status
+    // messages may follow it (command_lifecycle, seen in a real run), so look at the last conversation message.
+    endedWithResult: messages.findLast(m => ['assistant', 'user', 'result'].includes(m.type))?.type === 'result',
     // A real model answer names its model; claude's own error messages (unknown model, API errors) say <synthetic>.
     modelCalled: messages.some(m => m.type === 'assistant' && m.message?.model && m.message.model !== '<synthetic>'),
     error: errorOf(result)
