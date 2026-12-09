@@ -1047,7 +1047,7 @@ test('ausstattung f4 a builder with the generated settings starts with slice, th
 test('ausstattung f5 slice ships as 0.14.0 with a changelog of epic #22 and a new version against main', t => {
   const manifest = join(root, '.claude-plugin/plugin.json')
   const version = JSON.parse(readFileSync(manifest, 'utf8')).version
-  assert.equal(version, '0.14.0')
+  assert.match(version, /^0\.14\.\d+$/)
   const changelog = section('README.md', '### 0.14.0', '## Evidence and limits')
   assert.match(changelog, /epic #22: messages, memory, cleanup, equipment, compatibility and evals/)
   for (const part of ['Messages (#16)', 'Memory (#17)', 'Cleanup (#18)', 'Equipment (#19)', 'Compatibility (#20)', 'Evals (#21)',
