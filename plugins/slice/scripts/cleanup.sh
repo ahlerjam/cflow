@@ -43,17 +43,17 @@ removable() {
 }
 
 # Every worktree but the first (the person's checkout) and the one cleanup runs for: "<path>\t<branch>".
-worktrees=$(g worktree list --porcelain | awk '/^worktree /{ p = substr($0, 10); n++ } /^branch /{ if (n > 1) print p "\t" substr($0, 8) }')
+worktrees=$(g worktree list --porcelain | awk -v top="$top" '/^worktree /{ p = substr($0, 10); n++ }
+  /^branch /{ if (n > 1 && p != top) print p "\t" substr($0, 8) }')
 printf '%s\n' "$worktrees" | while IFS='	' read -r path branch; do
-  [ -n "$path" ] && [ "$path" != "$top" ] && removable "$branch" &&
-    remove "worktree $path" g worktree remove --force "$path"
+  [ -n "$path" ] && removable "$branch" && remove "worktree $path" g worktree remove --force "$path"
 done
 
 # Branches still checked out once those worktrees are gone (also in a dry run): the checkout's and kept worktrees'.
 main=$(g symbolic-ref -q --short HEAD)
 kept() {
-  path=$(printf '%s\n' "$worktrees" | awk -F '\t' -v b="refs/heads/$1" '$2 == b { print $1 }')
-  [ -n "$path" ] && { [ "$path" = "$top" ] || ! removable "refs/heads/$1"; }
+  printf '%s\n' "$worktrees" | awk -F '\t' -v b="refs/heads/$1" '$2 == b { f = 1 } END { exit !f }' &&
+    ! removable "refs/heads/$1"
 }
 g for-each-ref --format='%(refname:short) %(committerdate:unix)' 'refs/heads/slice/run-*' | while read -r b ct; do
   [ "$ct" -lt "$week" ] || continue
