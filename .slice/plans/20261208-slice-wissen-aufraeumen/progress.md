@@ -126,6 +126,11 @@
   streams the log into `grep -m1` again instead of buffering the whole chain. Not changed: generic first lines as
   duplicates (the gardener may reword a first line), `--force` for done worktrees (as step 8), and the findings on
   code of plans nachrichten and evals listed under Suggestions (profiles, score.mjs cost, release.yml, cloud-run.sh).
+- /security-review (slash command) on the final state 821ba2e: the finding sub-task (opus) found no High or Medium
+  issue at confidence 7 or more (focus on the commits since 2268a5a), so no filter round ran.
+- Final E2E after the last code change (821ba2e): `claude plugin validate --strict plugins/slice` passed; `node --test
+  plugins/slice/tests/*.test.mjs`: 63 tests, 62 pass, 0 fail, 1 skipped (engines test, D1). Spec check unchanged
+  (28 OK; the later fixes narrowed cleanup and wissen-check without dropping a requirement).
 - Screens: none. The plan is type library and no feature is marked ui, so no 360/1280 px screenshots apply.
 - Final E2E after the last code change (1af9d31): `claude plugin validate --strict plugins/slice` passed; `node --test
   plugins/slice/tests/*.test.mjs`: 62 tests, 61 pass, 0 fail, 1 skipped (engines test of plan stand-sicherheit, D1).
