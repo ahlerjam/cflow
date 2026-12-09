@@ -273,3 +273,7 @@ The `total_cost_usd` of every `result` line in a `/goal` session is the session 
   CR (checked: it fails with LF-only and with CR-only folding, passes with the real one) and its expectation no
   longer depends on V8's wording. Not applied: U+2028/NEL folding and whitespace in paths (the harness writes
   neither), per-field messages in the type cases (they build on a fixture the control test shows to be valid).
+- `/code-review medium ca7b3b6..HEAD`: the wording-free expectation no longer showed that the quoted source survives
+  the folding. New test: it takes node's own JSON.parse message for the same content, folds it, and compares the
+  whole output line exactly, so it holds on any Node version (checked: fails when fail() keeps only the first line
+  and when it joins lines without a space). Not applied: U+2028/NEL (the harness does not write them).

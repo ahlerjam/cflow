@@ -900,6 +900,19 @@ for (const [what, content, message] of [
   })
 }
 
+test('evals f4 a broken result file is quoted as node reports it, line breaks folded to spaces', t => {
+  const d = tmp(t)
+  cpSync(harnessFixtures, d, { recursive: true })
+  const content = '{\n"fixture":\r\n x\r}'
+  const bad = join(d, 'cli-head-3.json')
+  writeFileSync(bad, content)
+  let parseError
+  try { JSON.parse(content) } catch (e) { parseError = e.message }
+  const r = run('node', [harness('report.mjs'), d])
+  assert.equal(r.code, 1)
+  assert.equal(r.out, `report.mjs: ${bad} is not valid JSON (${parseError.replace(/\s*[\r\n]\s*/g, ' ')})\n`)
+})
+
 test('evals f4 a valid harness result built from a fixture still reports', t => {
   const d = tmp(t)
   cpSync(harnessFixtures, d, { recursive: true })
