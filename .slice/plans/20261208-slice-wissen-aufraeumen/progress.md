@@ -92,6 +92,15 @@
 - Spec check of the diff against `spec.md` and every feature's steps: `sh /tmp/slice-edit/spec-check.sh
   plugins/slice` (a grep per requirement) printed OK for all 28 requirements, REVIEW.md 24 lines, 4 fixture tests for
   the two scripts, 0 uses of Claude Code's auto memory. Nothing the spec asks for is missing.
+- /security-review (slash command, the repo has origin) on the branch's changes against main: one finding subagent
+  (opus) found no High or Medium issue at confidence 7 or more, so no filter round ran. Areas checked: ci.yml and
+  release.yml (no pull_request_target, secrets only on same-repo PRs, outputs through jq), harness run.sh, live.sh
+  ended/drop (ids from ref names only quoted, lease delete), cleanup.sh, merge-agent.sh, secrets-check.sh,
+  wissen-check.sh, session-context.sh, cloud-run.sh, the skill recipes (message text through a file, `'\''` quoting,
+  the gardener check and undo), profiles, hooks, mcp. Below the bar: builders may message any local session
+  (SendMessage/ListAgents, plan nachrichten); the gardener check does not see gitignored files.
+- Final E2E after the last code change (2268a5a): `claude plugin validate --strict plugins/slice` passed; `node --test
+  plugins/slice/tests/*.test.mjs`: 62 tests, 61 pass, 0 fail, 1 skipped (engines test, D1).
 - Screens: none. The plan is type library and no feature is marked ui, so no 360/1280 px screenshots apply.
 - Final E2E after the last code change (1af9d31): `claude plugin validate --strict plugins/slice` passed; `node --test
   plugins/slice/tests/*.test.mjs`: 62 tests, 61 pass, 0 fail, 1 skipped (engines test of plan stand-sicherheit, D1).
