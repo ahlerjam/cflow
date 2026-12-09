@@ -52,11 +52,13 @@ read_tip() {
   return 1
 }
 
-# Judges TIP by its subject. Sets S_KIND, S_OWNER, S_REST, S_LINE; a tip of any other kind counts as none.
+# Judges TIP by its latest claim, beat or end commit; the msg and stop commits of older slice versions, whose runs
+# may still hold a ref, are skipped. Sets S_KIND, S_OWNER, S_REST, S_LINE.
 describe() {
   S_KIND=none S_OWNER= S_REST= S_LINE=none
   [ -n "$TIP" ] || return 0
-  line=$(g log -1 --format='%ct %s' "$TIP")
+  line=$(g log --format='%ct %s' "$TIP" | grep -m1 -E '^[0-9]+ (claim|beat|end)( |$)')
+  [ -n "$line" ] || return 0
   ct=${line%% *} subj=${line#* }
   age=$(( $(date +%s) - ct ))
   kind=${subj%% *}

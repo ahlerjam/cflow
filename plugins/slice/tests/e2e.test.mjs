@@ -615,6 +615,18 @@ test('messages f5 live.sh takes over a stale run and ends it', t => {
   assert.equal(live(dir, {}, 'claim', 'o3', 'local').out.trim(), 'took over ended o2 done')
 })
 
+test('messages f5 live.sh skips the msg and stop commits of older versions', t => {
+  const dir = cloudFixture(t).clone
+  live(dir, {}, 'claim', 'o1', 'local')
+  git(dir, 'fetch', '-q', 'origin', 'slice/live-p1')
+  const tree = git(dir, 'hash-object', '-w', '-t', 'tree', '/dev/null')
+  let tip = git(dir, 'rev-parse', 'FETCH_HEAD')
+  for (const subject of ['msg', 'stop by an old version']) tip = git(dir, 'commit-tree', tree, '-p', tip, '-m', subject)
+  git(dir, 'push', '-q', 'origin', `${tip}:refs/heads/slice/live-p1`)
+  assert.match(live(dir, {}, 'status').out, /^live o1 \d+ local$/m)
+  assert.equal(live(dir, {}, 'claim', 'o2', 'local').code, 3)
+})
+
 test('messages f5 live.sh without a remote holds nothing', t => {
   const dir = repo(tmp(t))
   assert.equal(live(dir, {}, 'status').out.trim(), 'none')
@@ -622,12 +634,18 @@ test('messages f5 live.sh without a remote holds nothing', t => {
 })
 
 test('messages f6 tell and stop work locally and for cloud runs', () => {
-  const lines = runSkill().split('\n')
-  const i = lines.findIndex(l => l.startsWith('- "tell plan <id>'))
-  const part = lines.slice(i, i + 7).join('\n')
-  assert.match(part, /local run: `SendMessage` with the text to the builder `<id>`/)
-  assert.match(part, /claude -p "<text>" --cloud <session-id>/)
-  assert.match(part, /`STOP: <reason>`/)
-  assert.match(part, /60 s/)
+  const item = start => {
+    const s = runSkill()
+    const i = s.indexOf(start)
+    assert.ok(i >= 0, start)
+    return s.slice(i, s.indexOf('\n- ', i + 1))
+  }
+  const tell = item('- "tell plan <id>')
+  assert.match(tell, /local run: `SendMessage` with the text to the builder `<id>`/)
+  assert.match(tell, /claude -p "<text>" --cloud <session-id>/)
+  const stop = item('- "stop" / "stopp" / "stop plan <id>"')
+  assert.match(stop, /send `STOP: <reason>`/)
+  assert.match(stop, /wait 60 s/)
+  assert.match(stop, /<live> kill/)
   assert.match(readFileSync(join(root, 'README.md'), 'utf8'), /[Cc]loud messaging is not tested yet/)
 })

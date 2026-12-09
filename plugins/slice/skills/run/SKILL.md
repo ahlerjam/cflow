@@ -80,7 +80,8 @@ is <name>"), and reaches the builder as `SLICE_ORCH`.
 - "check my plans" / "prüfe meine Pläne" (meant for scheduled check-ins: a routine or `/loop`): with a remote,
   `git fetch origin` first. Then, plan by plan, and do at most one thing per plan:
   - `running` with no local builder (`<live> alive` prints `gone`) and live status `stale`, `none` or `ended`: nobody
-    works on it. When it was stopped (step 6), set it to `halted` with the reason "stopped: <reason>" and report it; otherwise treat it as killed and resume it (restart rule below, which claims
+    works on it. When it was stopped (the run branch ends with a `slice: stopped <reason>` commit, or the stop mark
+    `<out>/<id>-stop` exists), remove the mark, set it to `halted` with the reason "stopped: <reason>" and report it; otherwise treat it as killed and resume it (restart rule below, which claims
     first). A `live` plan is left alone.
   - `halted` for a technical reason (process killed, timeout, usage limit, failed load check): resume it once. Write
     `"checkResumes": 1` into `state.json`; a plan that halts again with `checkResumes` 1 is only reported.
@@ -118,7 +119,8 @@ is <name>"), and reaches the builder as `SLICE_ORCH`.
   that the routine needs slice enabled in the claude.ai account and that only the person can pause or delete it
   there. Without the `schedule` skill, print the prompt and say to create it with `/schedule` or at
   claude.ai/code/routines.
-- Restart of a `halted`, `partial` or stopped plan, or a `running` one found dead: claim first with a new `<owner>`
+- Restart of a `halted`, `partial` or stopped plan, or a `running` one found dead: remove a leftover stop mark
+  `<out>/<id>-stop`, then claim first with a new `<owner>`
   as in step 3 (exit 3: stop there), then kill a builder left over on this machine (`<live> kill`). Keep
   `sessionId` in `state.json` while the old builder session can be resumed; `<uuid>` is then that `sessionId`. If
   `<run>` exists, resume the builder with `--resume <sessionId>` (resume rules in step 6). Otherwise
@@ -169,7 +171,8 @@ of the agent branch, by `<live> end <agent> <id> <owner> <state>`.
    - c. What it may touch: `node` is on `PATH` (`command -v node`; the guard hook blocks every tool call without
      it), and `<repo>/.claude/slice-run.json` exists. Skipped when `CLAUDE_CODE_REMOTE` is `true` or for
      a cloud start: the cloud profile is used there. Not a gate: when its `crossSessionInbound` is not `accept` or its
-     `permissions.allow` lacks `SendMessage`, say that messages cannot reach the builder and name `setup`.
+     `permissions.allow` lacks `SendMessage`, say that messages cannot reach the builder and name `setup`; when this
+     session's own settings set `crossSessionInbound` to `refuse` or `hold`, say the builder's questions cannot reach it.
    - d. What stops it: `maxTurns` (default 400) resolves to a number. `budgetUsd` is optional and has no default: only
      when it is set (for test runs) does the run get a dollar cap.
    - e. It can be tested: `testCommand` is in the marker. The env var names under `## Access` in `spec.md` are set in
@@ -196,7 +199,7 @@ of the agent branch, by `<live> end <agent> <id> <owner> <state>`.
    `cloud`). Exit 3: another session holds the run; start nothing, change no state, report the printed status line in
    one line. A plan whose run branch `slice/run-<id>` already exists (locally, or
    `git ls-remote --exit-code --heads origin slice/run-<id>` exits 0) is never started fresh: it goes on by the
-   restart rule. In a cloud session a plan that is `halted` with the reason "stopped" was stopped before this session
+   restart rule. In a cloud session a plan that is `halted` with a reason starting with "stopped" was stopped before this session
    got to it: end with one line (a new cloud start sets it to `queued` again). A `running` plan is startable only through this claim, which succeeds only
    when the previous holder is stale, stopped or ended, in the cloud and locally, and then goes on by the restart
    rule instead of this step's new `<uuid>` and `git worktree add -b`. For a fresh start, only then write `state.json` once
@@ -278,8 +281,8 @@ of the agent branch, by `<live> end <agent> <id> <owner> <state>`.
      `SLICE_WATCH_PROC=<auuid> <live> watch <run> <id> <owner> 540` (non-interactive: repeated as above; interactive:
      one background task next to it), and `<live> beat <agent> <id> <owner>` runs before every `testCommand` run and
      every push try of steps 7 and 8. `lost`, or a beat that exits 5, is handled as above.
-6. Stopped: when the builder exited and either `git -C <run> log -1 --format=%s` is `slice: stopped <reason>` (it ended
-   on a `STOP:` message) or the stop mark `<out>/<id>-stop` exists (a stopper ended it; the reason is its content),
+6. Stopped: when the builder exited and either `git -C <run> log -1 --format='%ct %s'` is `slice: stopped <reason>`
+   with a commit time after this builder call started (it ended on a `STOP:` message) or the stop mark `<out>/<id>-stop` exists (a stopper ended it; the reason is its content),
    remove the mark, set `state.json` to `halted` with the reason "stopped: <reason>", send the halt notification
    (step 8), keep the run worktree, in the cloud push the run branch, push the agent branch,
    `<live> end <agent> <id> <owner> halted`, and stop there: no acceptance, no gate, no merge, no resume.
