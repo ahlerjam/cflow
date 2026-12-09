@@ -14,9 +14,7 @@ if [ ! -d "$dir" ]; then
   exit 0
 fi
 
-summaries=$(mktemp) || exit 1
-trap 'rm -f "$summaries"' EXIT
-
+# The notes loop prints "R\t<reason>" and "S\t<summary line>\t<file>"; awk turns repeated summaries into reasons.
 reasons=$(
   if [ -f "$dir/INDEX.md" ]; then
     n=$(wc -l < "$dir/INDEX.md" | tr -d ' ')
@@ -25,11 +23,11 @@ reasons=$(
   find "$dir" -type f -name '*.md' ! -path "$dir/INDEX.md" | sort | while IFS= read -r f; do
     name=${f#"$dir"/}
     [ "$(grep -c . "$f")" -le 1 ] && grep -qi '^moved to ' "$f" && continue
-    grep -qE '[0-9]{4}-[0-9]{2}-[0-9]{2}|[0-9]{1,2}\.[0-9]{1,2}\.[0-9]{4}' "$f" || echo "$name: no date"
-    grep -qiE 'origin|herkunft' "$f" || echo "$name: no origin"
-    printf '%s\t%s\n' "$(sed -n '/./{p;q;}' "$f")" "$name" >> "$summaries"
-  done
-  sort "$summaries" | awk -F '\t' '$1 == prev { print prevname " and " $2 ": same summary line" } { prev = $1; prevname = $2 }'
+    grep -qE '[0-9]{4}-[0-9]{2}-[0-9]{2}|[0-9]{1,2}\.[0-9]{1,2}\.[0-9]{4}' "$f" || printf 'R\t%s: no date\n' "$name"
+    grep -qiE 'origin|herkunft' "$f" || printf 'R\t%s: no origin\n' "$name"
+    printf 'S\t%s\t%s\n' "$(sed -n '/./{p;q;}' "$f")" "$name"
+  done | awk -F '\t' '$1 == "R" { print $2; next } $2 in seen { print seen[$2] " and " $3 ": same summary line"; next }
+    { seen[$2] = $3 }'
 )
 
 [ -z "$reasons" ] && exit 0

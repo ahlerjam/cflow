@@ -30,6 +30,21 @@
   Evidence: `node --test --test-name-pattern='wissen f5' plugins/slice/tests/e2e.test.mjs` passes, including the
   hook's JSON output.
 
+## Finish
+- Review range: the base the slice skill names (parent of `slice: plan 20261208-slice-wissen-aufraeumen`,
+  9b21501) predates three other plans merged into the agent branch since, so its diff holds 90 commits of their
+  work. `/simplify` and `/code-review` ran on this run's own changes, `e533296..HEAD` (from `slice: state … running`).
+- /simplify (4 review agents on sonnet: reuse, simplification, efficiency, altitude). Fixed: live refs are listed and
+  deleted by `live.sh ended <dir> <days>` (one batched fetch instead of one per ref) and `live.sh drop <dir> <id>`
+  (deletes only an ended ref, with a lease), so the ref layout stays in `live.sh`; `cleanup.sh` asks git whether a
+  branch is checked out instead of keeping its own set; `wissen-check.sh` needs no temp file; the run skill's cleanup
+  bullet points at the script header instead of repeating the thresholds; the `-pflege` rule is stated once per
+  place; the acceptance no longer re-checks date and origin (the script does); the cleanup fixture is a table.
+  Skipped: a `state.json` flag instead of the `-pflege` suffix (needs a change to `shape` and the state schema);
+  cleanup at run teardown instead of a sweep (the spec decides the sweep before every plan); prompts as template
+  files (the skill keeps its prompts inline like `<GOAL>`); one shared conventions file (the spec wants the format
+  left to the builder); fewer phrase checks in the skill tests (the feature steps are grep checks on that text).
+
 ## Needs decision
 
 ## Suggestions

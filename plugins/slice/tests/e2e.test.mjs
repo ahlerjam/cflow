@@ -746,21 +746,14 @@ function cleanupFixture (t) {
   repo(dir)
   const out = join(d, 'cache/slice/cflowfix')
   const env = { ...gitEnv, XDG_CACHE_HOME: join(d, 'cache') }
-  const commitOn = (branch, from, file, date) => {
-    git(dir, 'checkout', '-qb', branch, from)
-    writeFileSync(join(dir, file), file)
-    git(dir, 'add', '.')
-    assert.equal(run('git', ['-C', dir, 'commit', '-qm', file], { env: { ...gitEnv, GIT_COMMITTER_DATE: date, GIT_AUTHOR_DATE: date } }).code, 0)
+  git(dir, 'checkout', '-qb', 'agent')
+  for (const [name, days, merged] of [['old', 10, true], ['new', 0, true], ['open', 10, false]]) {
+    const date = daysAgo(days)
+    git(dir, 'checkout', '-qb', `slice/run-${name}`, 'agent')
+    assert.equal(run('git', ['-C', dir, 'commit', '-q', '--allow-empty', '-m', name], { env: { ...gitEnv, GIT_COMMITTER_DATE: date } }).code, 0)
+    git(dir, 'checkout', '-q', 'agent')
+    if (merged) git(dir, 'merge', '-q', '--ff-only', `slice/run-${name}`)
   }
-  git(dir, 'branch', 'agent', 'main')
-  commitOn('slice/run-old', 'agent', 'old.txt', daysAgo(10))
-  git(dir, 'checkout', '-q', 'agent')
-  git(dir, 'merge', '-q', '--ff-only', 'slice/run-old')
-  commitOn('slice/run-new', 'agent', 'new.txt', daysAgo(0))
-  git(dir, 'checkout', '-q', 'agent')
-  git(dir, 'merge', '-q', '--ff-only', 'slice/run-new')
-  commitOn('slice/run-open', 'agent', 'open.txt', daysAgo(10))
-  git(dir, 'checkout', '-q', 'agent')
   run('mkdir', ['-p', join(dir, '.slice/plans/p-done'), join(dir, '.slice/plans/p-run'), out])
   writeFileSync(join(dir, '.slice/plans/p-done/state.json'), '{"state": "done"}\n')
   writeFileSync(join(dir, '.slice/plans/p-run/state.json'), '{"state": "running"}\n')
@@ -798,9 +791,9 @@ test('wissen f4 cleanup removes stale worktrees, branches and logs, and lists th
   assert.equal(git(dir, 'status', '--porcelain'), '')
   assert.equal(run('sh', [script('cleanup.sh'), dir], { env }).out, '', 'a second run finds nothing')
 
-  const skill = grepLines('skills/run/SKILL.md', 'cleanup.sh')
-  assert.match(skill, /- Cleanup, before every plan: `sh "\$\{SLICE_PLUGIN_DIR:-\$\{CLAUDE_PLUGIN_ROOT\}\}\/scripts\/cleanup\.sh" <repo>`/)
-  assert.ok(runSkill().indexOf('- Cleanup,') > runSkill().indexOf('Housekeeping, locally and in the cloud'))
+  const s = runSkill()
+  assert.match(grepLines('skills/run/SKILL.md', 'cleanup.sh'), /- Cleanup, before every plan: `sh "\$\{SLICE_PLUGIN_DIR:-\$\{CLAUDE_PLUGIN_ROOT\}\}\/scripts\/cleanup\.sh" <repo>`/)
+  assert.ok(s.indexOf('- Cleanup,') > s.indexOf('Housekeeping, locally and in the cloud'))
 })
 
 test('wissen f4 cleanup deletes live refs on origin that ended over 7 days ago', t => {
@@ -834,7 +827,7 @@ test('wissen f5 "Pflege starten" writes a maintenance plan and never schedules i
   assert.ok(i >= 0)
   const item = s.slice(i, s.indexOf('\n- ', i + 1))
   for (const re of [/Invoke the `shape`\s+skill in quick mode/, /duplicate\s+code/, /rule drift/, /stale docs/, /Small commits/,
-    /normal\s+gate \(`testCommand`, acceptance\)/, /no file is deleted, no file of another plan changes/, /Never schedule it/]) {
+    /normal\s+gate \(`testCommand`, acceptance\)/, /no file is deleted, no file of another plan changes/, /Never schedule it/, /"check my plans" skips it/]) {
     assert.match(item, re)
   }
   assert.match(s, /but never a `parked` maintenance plan\s+\(`-pflege`\)/)

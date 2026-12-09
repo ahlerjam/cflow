@@ -4,12 +4,15 @@
 #        live.sh claim <dir> <id> <owner> <note>   beat <dir> <id> <owner>
 #        live.sh end <dir> <id> <owner> <state>    watch <dir> <id> <owner> <seconds> [push-run]
 #        live.sh alive <dir> <id> <process>        kill <dir> <id> <process>
+#        live.sh ended <dir> <days>                 drop <dir> <id>
 # State is the branch slice/live-<id> on origin: a chain of empty-tree commits (claim, beat, end).
-# Pushes are plain, never forced; a rejected push is the lock.
+# Pushes are plain, never forced (drop deletes with a lease); a rejected push is the lock.
 # A claim or beat older than SLICE_STALE_S seconds (default 900) is stale.
-# Exit: 0 ok, 2 usage, 3 held by another owner, 5 run lost.
+# Exit: 0 ok, 1 drop failed, 2 usage, 3 held by another owner (drop: not ended), 5 run lost.
 # watch looks for a process whose command line holds SLICE_WATCH_PROC (default <owner>); alive prints alive or
 # gone for <process>, kill ends it. Other live.sh calls and the caller's own shells never count.
+# ended lists the ids whose ref ended more than <days> days ago (one fetch); drop deletes an ended ref on origin,
+# only while it is unchanged (exit 3 when it is not ended).
 # Without an origin remote nothing is held: status prints none.
 
 STALE=${SLICE_STALE_S:-900}
@@ -25,7 +28,7 @@ export GIT_HTTP_LOW_SPEED_LIMIT GIT_HTTP_LOW_SPEED_TIME
 export GIT_TERMINAL_PROMPT GIT_AUTHOR_NAME GIT_AUTHOR_EMAIL GIT_COMMITTER_NAME GIT_COMMITTER_EMAIL
 
 if [ $# -lt 3 ]; then
-  sed -n '2,13p' "$0" >&2
+  sed -n '2,16p' "$0" >&2
   exit 2
 fi
 cmd=$1 dir=$2 id=$3
@@ -255,8 +258,27 @@ case $cmd in
     done
     ;;
 
+  ended)
+    has_remote || exit 0
+    g fetch -q --prune origin "+refs/heads/slice/live-*:refs/slice/live/*" >/dev/null 2>&1 || { echo offline; exit 0; }
+    g for-each-ref --format='%(refname:lstrip=3) %(objectname)' refs/slice/live/ | while read -r lid TIP; do
+      describe
+      [ "$S_KIND" = ended ] && [ "$age" -gt $((id * 86400)) ] && echo "$lid"
+    done
+    exit 0
+    ;;
+
+  drop)
+    has_remote || exit 0
+    read_tip || { echo offline; exit 0; }
+    describe
+    [ "$S_KIND" = ended ] || { printf '%s\n' "$S_LINE"; exit 3; }
+    g push -q --force-with-lease="$RB:$TIP" origin ":$RB" >/dev/null 2>&1 || exit 1
+    g update-ref -d "$LREF"
+    ;;
+
   *)
-    sed -n '2,13p' "$0" >&2
+    sed -n '2,16p' "$0" >&2
     exit 2
     ;;
 esac
