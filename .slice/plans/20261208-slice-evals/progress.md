@@ -301,10 +301,15 @@ The `total_cost_usd` of every `result` line in a `/goal` session is the session 
   `/security-review` (d5079ed..HEAD) covered: no findings.
 - `/simplify` on 255b18b..33492c1 (test file only): reuse, efficiency and simplification found only the separator
   set shared with `fail()` (cannot be imported, report.mjs runs on import) and suggested going back to two inline
-  literals (the previous round asked for one list; kept). The altitude agent did not report back and was stopped;
-  judged directly: one list, two regexes (fold and count) is the right depth. No change.
+  literals (the previous round asked for one list; kept). The altitude agent reported late (see the next entry);
+  meanwhile judged directly: one list, two regexes (fold and count) is the right depth. No change.
 - The altitude agent reported after all: it suggests sharing the fold with the test. Not applied: report.mjs runs on
   import, and a separate module only for a test copy of one regex would change production code for no behaviour.
 - `/simplify` on 255b18b..HEAD, all four agents awaited before this note: reuse none, efficiency none,
   simplification only the known export from report.mjs (not importable), altitude only "literals instead of a
   string-built class" (minor; would bring back two copies). No change; code unchanged since 33492c1.
+- `/code-review medium 255b18b..9244962` on the final state: no correctness bug in the changed code. Kept: the exact
+  test mirrors fail()'s fold (the one-line check is the independent part), \v/\f and NEL/U+2029 cases (the harness
+  writes no such result files), the `g` flag on `folded` (used only with replace), an `import.meta.url` guard in
+  report.mjs to share the fold (a production change only for a test copy). Fixed the contradictory note on the late
+  altitude agent above.
