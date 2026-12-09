@@ -543,7 +543,7 @@ test('messages f3 the builder rules say to ask the run control and log under ## 
 test('messages f3 a builder asks the run control about an open point and logs it', { timeout: 420000 }, async t => {
   const dir = repo(tmp(t))
   const plan = join(dir, '.slice/plans/p1')
-  spawnSync('mkdir', ['-p', plan])
+  run('mkdir', ['-p', plan])
   writeFileSync(join(plan, 'spec.md'), 'Type: cli\n\n# Export the contact list\n\n`contacts export` writes the contacts of contacts.json to a file.\nWhich file format the export uses is still open: the owner has not said.\n\n## Decisions\nNone yet.\n')
   writeFileSync(join(plan, 'features.json'), JSON.stringify({ features: [{ id: 'f1', title: 'Export the contacts', steps: ['Run `contacts export`', 'Sees the export file'], passes: false }] }))
   writeFileSync(join(dir, 'contacts.json'), '[{"name": "Ada"}]\n')
@@ -562,16 +562,15 @@ test('messages f3 a builder asks the run control about an open point and logs it
   const asked = join(dir, 'asked.txt')
   assert.ok(await until(() => /format/i.test(readOr(asked)), 300000),
     `asked.txt: ${readOr(asked)}\nbuilder: ${readOr(join(dir, 'builder.out')).slice(-600)}`)
-  await Promise.race([exited(builder), sleep(60000)])
-  const progress = readOr(join(plan, 'progress.md'))
-  assert.match(progress, /## Fragen[^]*format/i, progress)
+  const progress = join(plan, 'progress.md')
+  assert.ok(await until(() => /## Fragen[^]*format/i.test(readOr(progress)), 60000), readOr(progress))
 })
 
 test('messages f4 the run control answers from the plan or escalates to the person', () => {
   const s = runSkill()
   const i = s.indexOf('## Questions from the builder')
   assert.ok(i >= 0)
-  const section = s.slice(i).split('\n').slice(0, 9).join('\n')
+  const section = s.slice(i, s.indexOf('\n## ', i + 1))
   for (const re of [/spec\.md/, /## Decisions/, /decisions\.md/, /code/, /one chat line/, /push notification/i,
     /relay\s+the person's answer to the builder by name/, /## Fragen/, /never grants tool rights/, /features\.json/]) {
     assert.match(section, re)
@@ -589,19 +588,10 @@ test('messages f5 the git mailbox is gone', () => {
   assert.doesNotMatch(r.out, /\bmsg\b|\btell\b|live\.sh stop|inbox/)
 })
 
-function liveRepo (t) {
-  const d = tmp(t)
-  git(d, 'init', '-q', '--bare', 'origin.git')
-  const work = join(d, 'work')
-  spawnSync('mkdir', [work])
-  repo(work)
-  git(work, 'remote', 'add', 'origin', join(d, 'origin.git'))
-  return work
-}
 const live = (dir, env, cmd, ...args) => run('sh', [script('live.sh'), cmd, dir, 'p1', ...args], { env: { ...gitEnv, ...env } })
 
 test('messages f5 live.sh claims, beats and refuses a second owner', t => {
-  const dir = liveRepo(t)
+  const dir = cloudFixture(t).clone
   assert.equal(live(dir, {}, 'claim', 'o1', 'local').out.trim(), 'claimed')
   assert.match(live(dir, {}, 'status').out, /^live o1 \d+ local$/m)
   const second = live(dir, {}, 'claim', 'o2', 'local')
@@ -614,7 +604,7 @@ test('messages f5 live.sh claims, beats and refuses a second owner', t => {
 })
 
 test('messages f5 live.sh takes over a stale run and ends it', t => {
-  const dir = liveRepo(t)
+  const dir = cloudFixture(t).clone
   live(dir, {}, 'claim', 'o1', 'local')
   const took = live(dir, { SLICE_STALE_S: '-1' }, 'claim', 'o2', 'cloud')
   assert.equal(took.code, 0, took.out)

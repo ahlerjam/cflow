@@ -90,7 +90,7 @@ start no new feature and finish.
     Options: <A (recommended)> | <B> | …
   ```
   Then send it to the run control (Messages and questions). If the feature cannot work without the answer, leave
-  `passes` false and go on. Reversible choices: decide and note them in `progress.md`.
+  `passes` false and go on.
 - Library docs first: before you write code against a library, framework or tool API for the first time in this run,
   and whenever an API call fails or surprises you, look up its current docs with the Context7 tools
   (`resolve-library-id`, then `query-docs` with the version the repo uses). Without Context7, read the installed

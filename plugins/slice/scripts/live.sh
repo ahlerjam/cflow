@@ -56,15 +56,15 @@ read_tip() {
 describe() {
   S_KIND=none S_OWNER= S_REST= S_LINE=none
   [ -n "$TIP" ] || return 0
-  subj=$(g log -1 --format=%s "$TIP")
-  ct=$(g log -1 --format=%ct "$TIP")
+  line=$(g log -1 --format='%ct %s' "$TIP")
+  ct=${line%% *} subj=${line#* }
   age=$(( $(date +%s) - ct ))
   kind=${subj%% *}
   case $subj in *' '*) S_REST=${subj#* } ;; esac
   case $kind in
     claim|beat)
       if [ "$kind" = claim ]; then S_OWNER=${S_REST%% *}; else S_OWNER=$S_REST; fi
-      held_note=$(g log --format=%s "$TIP" | grep -m1 '^claim ')
+      held_note=$(g log -1 --grep='^claim ' --format=%s "$TIP")
       held_note=${held_note#claim }
       case $held_note in *' '*) held_note=${held_note#* } ;; *) held_note= ;; esac
       S_KIND=live
@@ -79,8 +79,7 @@ describe() {
 # re-read), 2 origin unreachable or the push failed for another reason.
 put() {
   tree=$(g hash-object -w -t tree /dev/null) || return 2
-  if [ -n "$1" ]; then NEW=$(g -c commit.gpgsign=false commit-tree "$tree" -p "$1" -m "$2")
-  else NEW=$(g -c commit.gpgsign=false commit-tree "$tree" -m "$2"); fi
+  NEW=$(g -c commit.gpgsign=false commit-tree "$tree" ${1:+-p "$1"} -m "$2")
   [ -n "$NEW" ] || return 2
   parent=$1
   if g push -q origin "$NEW:$RB" >/dev/null 2>&1; then

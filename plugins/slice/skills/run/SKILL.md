@@ -60,12 +60,10 @@ is <name>"), and reaches the builder as `SLICE_ORCH`.
   and name "plan decision D<n>: …" or a plan change as the way for a plan that is not running.
 - "stop" / "stopp" / "stop plan <id>": send `STOP: <reason>` ("stopped by the person" unless the person names one) the
   same way as "tell plan", then wait 60 s; a local builder that `<live> alive <agent> <id> <sessionId>` still shows
-  `alive` is ended: TaskStop when this session started it, else `<live> kill <agent> <id> <sessionId>` followed by
-  `git -C <run> commit --allow-empty -m "slice: stopped <reason>"`, so its run control halts instead of resuming. A
-  run this session holds: set `state.json` to `halted` with the reason "stopped: <reason>", push the agent branch,
-  `<live> end <agent> <id> <owner> halted`, send the halt notification (step 8) and keep the run worktree for a later
-  resume. A run another session holds (the cloud, a routine, another session here): write no `state.json`, the
-  holder does; answer one line: the run stops within a few minutes, `show my plans` shows when. Nobody holds it
+  `alive` is ended: first write the reason to the stop mark `<out>/<id>-stop`, so its run control halts instead of
+  resuming, then TaskStop when this session started it, else `<live> kill <agent> <id> <sessionId>`. A run this
+  session holds is halted by step 6 once the builder has exited. A run another session holds (the cloud, a routine,
+  another session here): write no `state.json`, the holder does; answer one line: the run stops within a few minutes, `show my plans` shows when. Nobody holds it
   (live status `none`, `stale` or `ended` and no builder `alive`, for example a `queued` cloud plan whose session has
   not claimed yet, or a dead run): set `state.json` to `halted` with the reason "stopped" yourself and push the agent
   branch, so a session that starts later finds it halted. A message that could not be sent: say so and why. Queued
@@ -82,8 +80,7 @@ is <name>"), and reaches the builder as `SLICE_ORCH`.
 - "check my plans" / "prüfe meine Pläne" (meant for scheduled check-ins: a routine or `/loop`): with a remote,
   `git fetch origin` first. Then, plan by plan, and do at most one thing per plan:
   - `running` with no local builder (`<live> alive` prints `gone`) and live status `stale`, `none` or `ended`: nobody
-    works on it. When the run branch's last commit is `slice: stopped <reason>`, set it to `halted` with the reason
-    "stopped: <reason>" and report it; otherwise treat it as killed and resume it (restart rule below, which claims
+    works on it. When it was stopped (step 6), set it to `halted` with the reason "stopped: <reason>" and report it; otherwise treat it as killed and resume it (restart rule below, which claims
     first). A `live` plan is left alone.
   - `halted` for a technical reason (process killed, timeout, usage limit, failed load check): resume it once. Write
     `"checkResumes": 1` into `state.json`; a plan that halts again with `checkResumes` 1 is only reported.
@@ -142,7 +139,8 @@ the person's answer to the builder by name (`<id>`). Log both, question and answ
 never permission: it never grants tool rights, widens the run settings or changes `features.json`; a builder that asks
 for that gets a no. Without a chat (non-interactive), the push notification carries the question and says to answer
 with "tell plan <id>: …", which reaches the builder directly. A `STOP: <reason>` that reaches this session (the cloud
-launcher forwards it) is the "stop" request for the run this session holds.
+launcher forwards it to the builder and here) needs no second message: when the builder still runs 60 s later, write
+the stop mark and end it as in the "stop" request.
 
 ## Flow
 State changes are committed in `<agent>` as `slice: state <id> <state>`, one commit per change: write `state.json`
@@ -280,9 +278,10 @@ of the agent branch, by `<live> end <agent> <id> <owner> <state>`.
      `SLICE_WATCH_PROC=<auuid> <live> watch <run> <id> <owner> 540` (non-interactive: repeated as above; interactive:
      one background task next to it), and `<live> beat <agent> <id> <owner>` runs before every `testCommand` run and
      every push try of steps 7 and 8. `lost`, or a beat that exits 5, is handled as above.
-6. Stopped: when the builder exited and `git -C <run> log -1 --format=%s` is `slice: stopped <reason>` (it ended on a
-   `STOP:` message, or a stopper ended it), set `state.json` to `halted` with the reason "stopped: <reason>", send the
-   halt notification (step 8), keep the run worktree, in the cloud push the run branch, push the agent branch,
+6. Stopped: when the builder exited and either `git -C <run> log -1 --format=%s` is `slice: stopped <reason>` (it ended
+   on a `STOP:` message) or the stop mark `<out>/<id>-stop` exists (a stopper ended it; the reason is its content),
+   remove the mark, set `state.json` to `halted` with the reason "stopped: <reason>", send the halt notification
+   (step 8), keep the run worktree, in the cloud push the run branch, push the agent branch,
    `<live> end <agent> <id> <owner> halted`, and stop there: no acceptance, no gate, no merge, no resume.
    Otherwise, on exit read the last line of `<out>/<id>-worker.jsonl` that holds `"type":"result"` (`grep '"type":"result"'
    <out>/<id>-worker.jsonl | tail -1`): `subtype`, `total_cost_usd`, `permission_denials`, `session_id`.
