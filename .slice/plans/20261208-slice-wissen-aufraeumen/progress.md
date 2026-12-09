@@ -81,6 +81,17 @@
   (kept on purpose for runs of older versions, plan nachrichten); one `ps` snapshot in `builder_pids`; reading
   `<GOAL>` from SKILL.md in the harness; passing `profiles/cloud.json` to the cloud supervisor (unverified there); a
   structured retry classification in `cloud-run.sh`; splitting `score.mjs`.
+- /code-review medium 9b21501..HEAD: 10 findings. Fixed: a restart that adds the run worktree again copies the
+  person's gitignored files as in step 3 (before, only a fresh start did; cleanup now removes `partial` worktrees
+  more often); `wissen-check.sh` accepts a plan id (`20261208-name`) as origin and skips YAML front matter when it
+  takes the summary line, since the format is the builder's choice; `cleanup.sh` never removes the worktree it was
+  called for. Skipped, decisions of finished plans: `crossSessionInbound: accept` in the profiles (plan nachrichten,
+  security-reviewed there), the skip of old `stop` commits in `describe` (nachrichten), the auto-mode regex in
+  `cloud-run.sh` and the release waiting for the eval comparison (plans stand-sicherheit, evals); `live.sh ended`
+  with a non-numeric days argument (only caller passes 7). See Suggestions for CI.
+- Spec check of the diff against `spec.md` and every feature's steps: `sh /tmp/slice-edit/spec-check.sh
+  plugins/slice` (a grep per requirement) printed OK for all 28 requirements, REVIEW.md 24 lines, 4 fixture tests for
+  the two scripts, 0 uses of Claude Code's auto memory. Nothing the spec asks for is missing.
 - Screens: none. The plan is type library and no feature is marked ui, so no 360/1280 px screenshots apply.
 - Final E2E after the last code change (1af9d31): `claude plugin validate --strict plugins/slice` passed; `node --test
   plugins/slice/tests/*.test.mjs`: 62 tests, 61 pass, 0 fail, 1 skipped (engines test of plan stand-sicherheit, D1).
@@ -90,5 +101,7 @@
 
 ## Suggestions
 - Cleanup of merged `slice/run-*` branches on origin (cloud runs push them), behind its own consent.
+- CI (`.github/workflows/ci.yml`) runs `claude plugin test` only for `*.test.ts(x)`, so slice's `*.test.mjs` never run
+  there; a step `node --test plugins/slice/tests/*.test.mjs` would catch script regressions before a release.
 
 ## Fragen

@@ -721,6 +721,11 @@ test('wissen f2 notes without origin or with the same summary need the gardener,
   const r = wissenCheck(w)
   assert.equal(r.code, 2)
   assert.deepEqual(r.out.trim().split('\n'), ['c.md: no origin', 'a.md and topics/b.md: same summary line'])
+
+  const f = tmp(t)
+  writeFileSync(join(f, 'x.md'), '---\ntags: build\n---\nBuilds need make\n2026-12-08, plan 20261208-x\n')
+  writeFileSync(join(f, 'y.md'), '---\ntags: build\n---\nTests need LC_ALL=C\n2026-12-08, plan 20261208-x\n')
+  assert.equal(wissenCheck(f).code, 0, 'front matter is no summary, a plan id is an origin')
 })
 
 test('wissen f3 the gardener tidies the memory only when the check asks for it', () => {

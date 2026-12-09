@@ -43,9 +43,10 @@ stale() {
   return 1
 }
 
-# Every worktree but the first, the person's checkout: "<path>\t<branch>".
+# Every worktree but the first (the person's checkout) and the one cleanup runs for: "<path>\t<branch>".
 g worktree list --porcelain | awk '/^worktree /{ p = substr($0, 10); n++ } /^branch /{ if (n > 1) print p "\t" substr($0, 8) }' |
   while IFS='	' read -r path branch; do
+    [ "$path" = "$top" ] && continue
     stale "${branch#refs/heads/}" && remove "worktree $path" g worktree remove --force "$path"
   done
 

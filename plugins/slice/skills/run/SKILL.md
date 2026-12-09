@@ -135,7 +135,8 @@ is <name>"), and reaches the builder as `SLICE_ORCH`.
   `sessionId` in `state.json` while the old builder session can be resumed; `<uuid>` is then that `sessionId`. If
   `<run>` exists, resume the builder with `--resume <sessionId>` (resume rules in step 6). Otherwise
   `git worktree add <run> slice/run-<id>` (no `-b`) and resume. The branch only on origin (a cloud VM was lost):
-  `git fetch origin slice/run-<id>`, then `git worktree add -b slice/run-<id> <run> origin/slice/run-<id>`. The old
+  `git fetch origin slice/run-<id>`, then `git worktree add -b slice/run-<id> <run> origin/slice/run-<id>`. A
+  worktree added here gets the person's gitignored files copied in as in step 3 before the resume. The old
   builder session is gone with the VM, and so it is whenever `--resume` fails with an unknown session: start a fresh
   builder (new `<uuid>`, written as the new `sessionId` in `state.json`); it continues from the pushed commits. The
   run branch nowhere (not local, and `git ls-remote --exit-code --heads origin slice/run-<id>` exits 2; the session
