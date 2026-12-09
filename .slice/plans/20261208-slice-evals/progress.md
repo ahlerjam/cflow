@@ -199,3 +199,6 @@ The `total_cost_usd` of every `result` line in a `/goal` session is the session 
   `<<<` and `declare -A` (not POSIX sh), JSON instead of the charge line (would bring back echo/jq in the shell),
   `case` instead of `eval` on the fixed words base/head, not-started names from recorded runs instead of `left`
   (`left` is right at every stop and tested), a helper for the run name.
+- `/code-review medium 05e56f0..HEAD` on the simplify commit: no fix needed, nothing breaks the cost cap or a run.
+  Kept: the report's cost column shows the logged cost while a stopped run is charged at least its budget, the
+  charge line is trusted when `--charge` exits 0, a missing log costs the whole budget, the log is parsed twice.
