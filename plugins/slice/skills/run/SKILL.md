@@ -209,7 +209,7 @@ of the agent branch, by `<live> end <agent> <id> <owner> <state>`.
      says what it removes and never touches). Name its lines (one per removal) in one line when you tell the person the
      run started; a failure is reported, not fatal.
    - Gardener, before every plan: `sh "${SLICE_PLUGIN_DIR:-${CLAUDE_PLUGIN_ROOT}}/scripts/wissen-check.sh" <agent>/.slice/wissen`. Exit 0: skip it.
-     Exit 2, and `git -C <agent> status --porcelain` prints nothing (else skip it and say why): its lines are the reasons; note `<pre>` (`git -C <agent> rev-parse HEAD`) and start a short Sonnet session in `<agent>` (Bash, timeout 1200000), `<settings>` as in step 4:
+     Exit 2, and `git -C <agent> status --porcelain` prints nothing (else skip it and say why): its lines are the reasons; note `<pre>` (`git -C <agent> rev-parse HEAD`) and start a short Sonnet session in `<agent>` (Bash, timeout 1200000), `<settings>` as in step 4 (write it now; step 4 then reuses it):
      `cd <agent> && claude -p '<GARDEN>' --model sonnet --max-turns 30 --permission-mode dontAsk --permission-prompts none --settings <settings> > <out>/wissen-gardener.jsonl 2>&1`
      `<GARDEN>`, with the reasons (each `'` written as `'\''`) and `<transcript>` (the newest `<out>/*-worker.jsonl`, the last run's transcript, else `none`) filled in:
      `You are the slice gardener for .slice/wissen/, the memory that builders share. Reasons: <reasons>. Check each note against the code and the last run transcript <transcript>: fix wrong notes, merge duplicates into one note, keep INDEX.md at most 100 lines, give every note a date and an origin. Never delete a file: a note merged into another keeps one line, moved to <file>. Two notes that contradict and that neither the code nor the transcript settles: keep both and add a line CONFLICT: <file> <file>: <what>. Change nothing outside .slice/wissen/, never a features.json. Commit as slice: wissen.`
@@ -248,7 +248,7 @@ of the agent branch, by `<live> end <agent> <id> <owner> <state>`.
    variables apply.
 4. Settings file: the base is `<repo>/.claude/slice-run.json`, except when the env var `CLAUDE_CODE_REMOTE` is `true`
    (cloud VM, no sandbox): then `${CLAUDE_PLUGIN_ROOT}/profiles/cloud.json`. `<settings>` is
-   `<out>/<id>-settings.json`, written from the base in one Bash call:
+   `<out>/<id>-settings.json`, written from the base in one Bash call unless the gardener already wrote it for this plan:
    `claude plugin list --json > <out>/<id>-installed.json && node "${SLICE_PLUGIN_DIR:-${CLAUDE_PLUGIN_ROOT}}/scripts/run-settings.mjs" <repo>/.claude/slice.json <base> <out>/<id>-installed.json > <out>/<id>-settings.json`.
    It turns off every installed plugin the marker's `builderPlugins` does not list (slice stays on); without the
    field only superpowers and cockpit, whose hooks talk to the person or draw UI. On a failure show its message and

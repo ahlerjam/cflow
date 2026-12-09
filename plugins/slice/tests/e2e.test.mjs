@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { spawn, spawnSync } from 'node:child_process'
 import { mkdtempSync, writeFileSync, readFileSync, rmSync, readdirSync, existsSync, openSync, cpSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { join, resolve } from 'node:path'
 
 const root = new URL('..', import.meta.url).pathname
 const script = name => join(root, 'scripts', name)
@@ -490,8 +490,10 @@ async function until (check, ms) {
 
 // The run profile with the sandbox off: a sandboxed session cannot start its own sandbox inside the sandbox of the
 // run that executes these tests (its Bash calls hang).
+const baseProfile = () => JSON.parse(readFileSync(join(root, 'profiles/run.json'), 'utf8'))
+
 function runSettings (dir) {
-  const settings = JSON.parse(readFileSync(join(root, 'profiles/run.json'), 'utf8'))
+  const settings = baseProfile()
   settings.sandbox = { enabled: false }
   const file = join(dir, 'run-settings.json')
   writeFileSync(file, JSON.stringify(settings))
@@ -931,22 +933,22 @@ test('evals f4 a valid harness result built from a fixture still reports', t => 
 })
 
 const builderSettings = (marker, installed = 'installed.json') => {
-  const fx = name => join(root, 'tests/fixtures/run-settings', name)
+  const fx = name => resolve(root, 'tests/fixtures/run-settings', name)
   return run('node', [script('run-settings.mjs'), fx(marker), join(root, 'profiles/run.json'), fx(installed)])
 }
 
 test('ausstattung f1 builder settings enable only the chosen plugins and slice', () => {
   const r = builderSettings('marker-chosen.json')
   assert.equal(r.code, 0, r.out)
-  const settings = JSON.parse(r.stdout)
-  assert.deepEqual(settings.enabledPlugins, {
-    'playwright@claude-plugins-official': false,
-    'superpowers@anthropic-plugin-directory': false,
-    'cockpit@cflow': false,
-    'humanizer@cflow': false
+  assert.deepEqual(JSON.parse(r.stdout), {
+    ...baseProfile(),
+    enabledPlugins: {
+      'playwright@claude-plugins-official': false,
+      'superpowers@anthropic-plugin-directory': false,
+      'cockpit@cflow': false,
+      'humanizer@cflow': false
+    }
   })
-  const { enabledPlugins, ...rest } = JSON.parse(readFileSync(join(root, 'profiles/run.json'), 'utf8'))
-  assert.deepEqual({ ...settings, enabledPlugins: undefined }, { ...rest, enabledPlugins: undefined })
 })
 
 test('ausstattung f1 a marker without builderPlugins turns off superpowers and cockpit only', () => {
@@ -1005,7 +1007,7 @@ test('ausstattung f4 a builder with the generated settings starts with slice and
   const dir = tmp(t)
   writeFileSync(join(dir, 'installed.json'), JSON.stringify(installed))
   writeFileSync(join(dir, 'marker.json'), JSON.stringify({ builderPlugins: [design] }))
-  const r = run('node', [script('run-settings.mjs'), join(dir, 'marker.json'), join(root, 'profiles/run.json'), join(dir, 'installed.json')])
+  const r = builderSettings(join(dir, 'marker.json'), join(dir, 'installed.json'))
   assert.equal(r.code, 0, r.out)
   // Sandbox off for the same reason as runSettings(): a nested sandbox hangs.
   writeFileSync(join(dir, 'settings.json'), JSON.stringify({ ...JSON.parse(r.stdout), sandbox: { enabled: false } }))

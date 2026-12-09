@@ -593,7 +593,7 @@ Changed
 - Finish step: the findings of `/simplify` and `/code-review` are fixed in one round; a second review only checks those fixes; remaining remarks go to `## Later` in `progress.md`.
 
 Removed
-- The git mailbox (`inbox.mjs`, message commits on the live ref); messages are native Claude Code messages now.
+- The git mailbox (its script and the message commits on the live ref); messages are native Claude Code messages now.
 
 Not tested yet
 - Cloud messaging: messages and stops sent to a cloud run.
