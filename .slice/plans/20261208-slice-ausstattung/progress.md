@@ -29,6 +29,9 @@
 - Second review: a `builderPlugins` value that is not a list (a string) falls back to the pre-0.14.0 default without a
   warning; a failed `run-settings.mjs` leaves `<id>-settings.tmp` and the previous `<id>-settings.json`; the f5 test
   prefers `origin/main` over a local `main` that may be ahead.
+- Suggestion: `evals/harness/run.sh` starts its builders with `.claude/slice-run.json` directly, without
+  `run-settings.mjs` and `--strict-mcp-config`; to measure 0.14.0 as real runs behave (and "with and without
+  superpowers", as the spec's decision says), the harness should write its settings the same way.
 
 ## Finish
 - Review base: `49c28b3` (the run's start). The parent of the `slice: plan` commit also holds the evals merge that came
