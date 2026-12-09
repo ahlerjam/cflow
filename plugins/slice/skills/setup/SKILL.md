@@ -26,6 +26,10 @@ Set up slice in the current repo, only because the person asked. Interactive: it
 3. Audit. Propose only what is missing; show it, write after consent.
    - One command each to start, test and lint, e.g. as `make` targets.
    - `CLAUDE.md` (or `AGENTS.md`) under 200 lines that names those commands. If it is missing, suggest `/init`.
+   - Review rules: without a `REVIEW.md` at the repo root, propose a `REVIEW.md` with what counts as Important, at most five Nits
+     per review and what to skip (generated files, what CI already checks), from `${CLAUDE_PLUGIN_ROOT}/templates/REVIEW.md`,
+     fitted to the repo's paths and CI. `/code-review`, which builders run in their finish, reads it (Claude Code
+     2.1.333+). Show the `REVIEW.md` and write it only after consent; an existing `REVIEW.md` stays as it is.
    - The run recipe (step 2) and a clean starting state: `git status` clean, the app starts.
    - Screens: if the app has or will have a browser UI, check that `npx` is on `PATH` (`command -v npx`); missing:
      tell the person to install Node.js. Runs bring their own headless Playwright server through `npx`, so no

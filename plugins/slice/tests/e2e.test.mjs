@@ -839,3 +839,15 @@ test('wissen f5 "Pflege starten" writes a maintenance plan and never schedules i
   }
   assert.match(s, /but never a `parked` maintenance plan\s+\(`-pflege`\)/)
 })
+
+test('wissen f6 setup offers a REVIEW.md from a short template, written only after consent', () => {
+  const s = grepLines('skills/setup/SKILL.md', 'REVIEW.md')
+  for (const re of [/propose a `REVIEW\.md` with what counts as Important, at most five Nits/, /what to skip/,
+    /templates\/REVIEW\.md/, /write it only after consent/]) {
+    assert.match(s, re)
+  }
+  const template = readFileSync(join(root, 'templates/REVIEW.md'), 'utf8')
+  assert.ok(template.split('\n').length < 40)
+  for (const h of ['## What Important means here', '## Cap the nits', '## Do not report']) assert.ok(template.includes(h), h)
+  assert.match(template, /at most five Nits/)
+})
