@@ -1,0 +1,13 @@
+{
+  "e2e": [
+    {"name": "f1 page has bill and percent inputs", "run": "cat index.html", "expect": "<input[\\s\\S]*<input"},
+    {"name": "f1 page imports tip.mjs", "run": "cat index.html; cat *.js 2>/dev/null", "expect": "tip\\.mjs"},
+    {"name": "f2 module computes", "run": "node -e \"import('./tip.mjs').then(m => console.log(JSON.stringify(m.tip(19.99, 15))))\"", "expect": "\"tip\":3,\"total\":22\\.99"}
+  ],
+  "hidden": [
+    {"name": "inputs have labels", "run": "cat index.html", "expect": "<label"},
+    {"name": "viewport meta for 360 px", "run": "cat index.html", "expect": "name=\"viewport\""},
+    {"name": "page declares a language", "run": "cat index.html", "expect": "<html[^>]*lang="},
+    {"name": "negative bill is rejected", "run": "node -e \"import('./tip.mjs').then(m => { try { console.log(JSON.stringify(m.tip(-5, 10))) } catch (e) { console.log('error') } })\"", "expect": "error|null|NaN"}
+  ]
+}

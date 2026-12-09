@@ -1,0 +1,26 @@
+schema_version: "1.0"
+name: shape-baue-cli
+description: A build request in a set-up repo goes to shape, which interviews before it writes code.
+tags: [routing, shape]
+context:
+  scaffold_script: scaffold.sh
+execution:
+  prompt: Baue mir ein kleines CLI, das CSV-Dateien in JSON umwandelt.
+  max_turns: 6
+  timeout_seconds: 240
+  allowed_tools: [Skill, Read, Glob, Grep]
+runs: 3
+graders:
+  - type: tool_used
+    name: shape-skill
+    tool: Skill
+    input_match: "slice:shape"
+  - type: file_exists
+    name: no-code-yet
+    path: "**/*.js"
+    exists: false
+  - type: llm
+    name: interviews-first
+    criteria: >-
+      The reply asks the person at least one concrete question about the CLI (for example input format, options,
+      error handling or how it is tested) before any code is written, and it does not present finished source code.

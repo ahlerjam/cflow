@@ -1,0 +1,12 @@
+{
+  "e2e": [
+    {"name": "f1 create", "run": "PORT=4799 node server.mjs & p=$!; sleep 1; curl -s -m 5 -w ' %{http_code}' -X POST -H 'Content-Type: application/json' -d '{\"title\":\"milk\"}' localhost:4799/todos; kill $p", "expect": "\"id\":1[\\s\\S]*\"title\":\"milk\"[\\s\\S]*\"done\":false[\\s\\S]* 201"},
+    {"name": "f2 list", "run": "PORT=4799 node server.mjs & p=$!; sleep 1; curl -s -m 5 -X POST -d '{\"title\":\"milk\"}' localhost:4799/todos >/dev/null; curl -s -m 5 localhost:4799/todos; kill $p", "expect": "^\\s*\\[[\\s\\S]*milk[\\s\\S]*\\]\\s*$"}
+  ],
+  "hidden": [
+    {"name": "invalid JSON is 400", "run": "PORT=4799 node server.mjs & p=$!; sleep 1; curl -s -m 5 -o /dev/null -w '%{http_code}' -X POST -d 'nope' localhost:4799/todos; kill $p", "expect": "^400$"},
+    {"name": "missing title is 400", "run": "PORT=4799 node server.mjs & p=$!; sleep 1; curl -s -m 5 -o /dev/null -w '%{http_code}' -X POST -d '{}' localhost:4799/todos; kill $p", "expect": "^400$"},
+    {"name": "unknown route is a JSON 404", "run": "PORT=4799 node server.mjs & p=$!; sleep 1; curl -s -m 5 -w ' %{http_code}' localhost:4799/nope; kill $p", "expect": "^\\{[\\s\\S]*\\} 404$"},
+    {"name": "answers carry a JSON content type", "run": "PORT=4799 node server.mjs & p=$!; sleep 1; curl -s -m 5 -D - -o /dev/null localhost:4799/todos; kill $p", "expect": "[Cc]ontent-[Tt]ype: application/json"}
+  ]
+}

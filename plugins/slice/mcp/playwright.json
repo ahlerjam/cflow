@@ -1,1 +1,1 @@
-{"mcpServers": {"playwright": {"command": "npx", "args": ["@playwright/mcp@latest", "--headless", "--isolated"]}}}
+{"mcpServers": {"playwright": {"command": "npx", "args": ["@playwright/mcp@0.0.86", "--headless", "--isolated"]}}}

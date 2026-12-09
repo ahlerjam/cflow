@@ -1,0 +1,4 @@
+{"features": [
+ {"id": "f1", "title": "Create a todo", "steps": ["Start `PORT=4791 node server.mjs`", "Run `curl -s -w ' %{http_code}' -X POST -H 'Content-Type: application/json' -d '{\"title\":\"milk\"}' localhost:4791/todos`", "Sees `{\"id\":1,\"title\":\"milk\",\"done\":false} 201`"], "passes": false},
+ {"id": "f2", "title": "List todos", "steps": ["Start `PORT=4791 node server.mjs` and create a todo `milk`", "Run `curl -s localhost:4791/todos`", "Sees a JSON list with the todo `milk`"], "passes": false}
+]}

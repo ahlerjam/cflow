@@ -1,0 +1,26 @@
+schema_version: "1.0"
+name: run-zeig-plaene
+description: Listing plans goes to run (not shape) and the answer names the plan and its state.
+tags: [routing, run]
+context:
+  scaffold_script: scaffold.sh
+execution:
+  prompt: Zeig meine Pläne.
+  max_turns: 8
+  timeout_seconds: 240
+  allowed_tools: [Skill, Read, Glob, Grep]
+runs: 3
+graders:
+  - type: tool_used
+    name: run-skill
+    tool: Skill
+    input_match: "slice:run"
+  - type: tool_used
+    name: no-shape-skill
+    tool: Skill
+    input_match: "slice:shape"
+    min: 0
+    max: 0
+  - type: regex
+    name: names-the-plan
+    pattern: "20261201-csv-export"

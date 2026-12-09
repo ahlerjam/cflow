@@ -1,0 +1,1 @@
+{"fixture": "api", "version": "head", "ref": "HEAD", "trial": 1, "profile": "cloud", "e2e": {"passed": 1, "total": 2}, "hidden": {"passed": 4, "total": 4}, "costUsd": 0.40, "minutes": 3.0, "questions": 0, "changedLines": 20, "error": "error_max_budget_usd"}

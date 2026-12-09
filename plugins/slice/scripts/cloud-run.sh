@@ -4,12 +4,13 @@
 #        cloud-run.sh wait <id> <agentBranch> [seconds=540]
 # start: fetches the agent branch, starts a detached supervisor; prints started, already running or FAILED: ...
 # wait: prints DONE: ... or FAILED: ... once the plan ended, else running: <log tail> after <seconds>.
-# The supervisor runs the orchestrator (claude -p 'start plan <id>') up to 3 times and writes /tmp/slice-<id>-result.
+# The supervisor runs the orchestrator (claude -p 'start plan <id>') up to 3 times, not again after auto mode could
+# not check an action, and writes /tmp/slice-<id>-result.
 # Test overrides: SLICE_ORCH_CMD (shell string replacing the claude call; gets SLICE_PLAN_ID and
 # SLICE_AGENT_BRANCH), SLICE_RETRY_S (pause between attempts, default 30), SLICE_WAIT_POLL_S (default 5).
 
 if [ $# -lt 3 ]; then
-  sed -n '2,8p' "$0" >&2
+  sed -n '2,9p' "$0" >&2
   exit 2
 fi
 cmd=$1 id=$2 br=$3
@@ -80,8 +81,9 @@ run_orch() {
   if [ -n "$SLICE_ORCH_CMD" ]; then
     SLICE_PLAN_ID=$id SLICE_AGENT_BRANCH=$br sh -c "$SLICE_ORCH_CMD" >> "$LOG" 2>&1
   else
-    SLICE_PLUGIN_DIR="$PLUGIN" claude -p --plugin-dir "$PLUGIN" "start plan $id" --model sonnet \
-      --permission-mode dontAsk --allowedTools 'Bash,Read,Edit,Write,Glob,Grep,Skill' \
+    SLICE_PLUGIN_DIR="$PLUGIN" claude -p --plugin-dir "$PLUGIN" "start plan $id" --model sonnet --name "slice-run-$id" \
+      --settings '{"crossSessionInbound":"accept"}' --permission-mode dontAsk \
+      --allowedTools 'Bash,Read,Edit,Write,Glob,Grep,Skill,ToolSearch,SendMessage,ListAgents,PushNotification' \
       --output-format stream-json --verbose >> "$LOG" 2>&1
   fi
 }
@@ -104,6 +106,7 @@ supervise() {
   attempt=1
   while [ $attempt -le 3 ]; do
     before=$(live_line)
+    seen=$(wc -l 2>/dev/null < "$LOG" || echo 0)
     run_orch
     st=$(plan_state)
     case $st in
@@ -117,6 +120,13 @@ supervise() {
         o=${after#live }; o=${o%% *}
         case $before in "live $o "*) ;; *) own=$o ;; esac ;;
     esac
+    # Claude Code 2.1.337+ ends claude -p with is_error when auto mode could not check an action; a retry hits it again.
+    if tail -n +$((seen + 1)) "$LOG" | grep '"type" *: *"result"' | tail -n 1 | grep '"is_error" *: *true' \
+      | grep -qiE '"result" *: *"([^"\\]|\\.)*auto mode'; then
+      release failed
+      printf 'FAILED: auto mode could not check an action (plan %s, see %s)\n' "$id" "$LOG" > "$RES"
+      exit 0
+    fi
     attempt=$((attempt + 1))
     if [ $attempt -le 3 ]; then
       release interrupted
@@ -162,5 +172,5 @@ case $cmd in
   start) start_cmd fresh ;;
   supervise) supervise ;;
   wait) wait_cmd "$4" ;;
-  *) sed -n '2,8p' "$0" >&2; exit 2 ;;
+  *) sed -n '2,9p' "$0" >&2; exit 2 ;;
 esac
