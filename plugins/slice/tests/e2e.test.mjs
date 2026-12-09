@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { spawn, spawnSync } from 'node:child_process'
-import { mkdtempSync, writeFileSync, readFileSync, rmSync, readdirSync, existsSync, openSync } from 'node:fs'
+import { mkdtempSync, writeFileSync, readFileSync, rmSync, readdirSync, existsSync, openSync, cpSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
@@ -880,9 +880,7 @@ for (const [what, content, message] of [
 ]) {
   test(`evals f4 a ${what} result file is named in one line, exit 1`, t => {
     const d = tmp(t)
-    for (const f of readdirSync(join(root, 'tests/fixtures/harness-results'))) {
-      writeFileSync(join(d, f), readFileSync(join(root, 'tests/fixtures/harness-results', f)))
-    }
+    cpSync(join(root, 'tests/fixtures/harness-results'), d, { recursive: true })
     const bad = join(d, 'cli-head-3.json')
     writeFileSync(bad, content)
     const r = run('node', [harness('report.mjs'), d])

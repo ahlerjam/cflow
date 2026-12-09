@@ -241,3 +241,8 @@ The `total_cost_usd` of every `result` line in a `/goal` session is the session 
   with one line `report.mjs: <file> is not valid JSON (...)` / `... is not a harness result (...)` and exit 1. All
   error exits go through one `fail()`. Tests for a cut-off and a non-result file (one line, file named, exit 1, no
   stack). f4 step rerun: table as before, exit 0; the real results of the last f5 run still report. f4 true again.
+- `/simplify` on the f4 fix (four agents; the range cd9596c..HEAD also holds the merged wissen-aufraeumen plan,
+  whose findings are out of scope here): a read error is now named as such, not as invalid JSON; the test copies
+  the fixtures with `cpSync`. Not applied: dropping the field check (a valid but wrong file would otherwise crash
+  later with a raw TypeError, the acceptance failure again), writing results via a temp file in `run.sh`
+  (`run.sh` already removes the file when scoring fails).

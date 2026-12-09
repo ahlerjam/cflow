@@ -20,9 +20,14 @@ if (!statSync(dir, { throwIfNoEntry: false })?.isDirectory()) fail(`not a folder
 const isScore = s => Number.isFinite(s?.passed) && Number.isFinite(s?.total)
 
 function readResult (file) {
-  let r
+  let text, r
   try {
-    r = JSON.parse(readFileSync(file, 'utf8'))
+    text = readFileSync(file, 'utf8')
+  } catch (e) {
+    fail(`${file} cannot be read (${e.code ?? e.message})`)
+  }
+  try {
+    r = JSON.parse(text)
   } catch (e) {
     fail(`${file} is not valid JSON (${e.message})`)
   }
