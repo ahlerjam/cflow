@@ -226,3 +226,6 @@ The `total_cost_usd` of every `result` line in a `/goal` session is the session 
   type after the result costs the whole budget), the previous round about undercharging; for a cost cap the
   overcharge side is the safe one, and the deny-list is easy to extend when a new type shows up in a real log.
   Applied: the `--charge` comment names the rule, the api_retry test ends with exit 0 and checks the exit code.
+- Final code 284d429: real f5 run under `LC_ALL=de_DE.UTF-8`: budgets `4.00`/`7.06`, both builders scored, report
+  printed, total 1.89 $ (under 8 $), exit 0; both logs end on their result line. `/security-review` on 284d429: no
+  findings. Full E2E after the last code change: 41 pass, 0 fail, 1 skipped. f5 set to true again.
