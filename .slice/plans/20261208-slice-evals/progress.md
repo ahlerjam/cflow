@@ -229,3 +229,7 @@ The `total_cost_usd` of every `result` line in a `/goal` session is the session 
 - Final code 284d429: real f5 run under `LC_ALL=de_DE.UTF-8`: budgets `4.00`/`7.06`, both builders scored, report
   printed, total 1.89 $ (under 8 $), exit 0; both logs end on their result line. `/security-review` on 284d429: no
   findings. Full E2E after the last code change: 41 pass, 0 fail, 1 skipped. f5 set to true again.
+- `/simplify` on 9adcc9a..284d429 (four agents): no change. Altitude and efficiency: none. Not applied: a shared
+  result-line helper (would mostly refactor older tests outside this diff), inlining the one-element
+  `TRAILING_STATUS` set (it is the place to add a status type a real log shows), merging the two new tests (they
+  expect opposite charges).
