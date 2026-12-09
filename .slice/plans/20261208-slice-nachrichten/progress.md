@@ -37,6 +37,14 @@
   stop reason is written with the Write tool or stripped of quotes. Not applied: a hard stop through the live ref for
   cloud runs, since the spec removes the stop commits; a `SendMessage` deny cannot be scoped to one recipient.
 
+- /security-review (slash command) ran on 2026-12-09 after the last code change (9f0c868), on this run's changes:
+  no findings at High or Medium with confidence 8 or more. Areas checked: run and cloud profiles (accept,
+  SendMessage, ListAgents), builder to run control messages, cloud-run.sh arguments, live.sh describe and put on
+  commit subjects from origin, removed mailbox code, hooks.json.
+- Screens: none. The plan is type library and no feature is marked ui, so no 360/1280 px screenshots apply.
+- Final E2E after the last code change: `claude plugin validate --strict plugins/slice` passed; `node --test
+  plugins/slice/tests/*.test.mjs`: 54 tests, 53 pass, 0 fail, 1 skipped (engines test of plan stand-sicherheit, D1).
+
 ## Recipe changes
 - f2 and f3 start real `claude -p` sessions. Inside the sandboxed acceptance, a session started with
   `--settings plugins/slice/profiles/run.json` hangs on its first Bash call (nested sandbox). Run those steps with
