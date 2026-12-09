@@ -131,6 +131,18 @@
 - Final E2E after the last code change (821ba2e): `claude plugin validate --strict plugins/slice` passed; `node --test
   plugins/slice/tests/*.test.mjs`: 63 tests, 62 pass, 0 fail, 1 skipped (engines test, D1). Spec check unchanged
   (28 OK; the later fixes narrowed cleanup and wissen-check without dropping a requirement).
+- Last round on the final code (821ba2e; no code change after it, so the E2E run above is after the last code
+  change). /simplify on 293b287..HEAD (4 agents, sonnet): reuse none new; simplification, efficiency and altitude
+  named the second, early-stopping `git log` in `describe` (kept: the review asked not to buffer the whole chain),
+  the separate state rules in `cleanup.sh` (kept on purpose: a worktree without a plan stays, a merged branch
+  without a plan may go) and the origin heuristic (kept: the format is the builder's choice, a plan id also counts).
+  /code-review medium on 9b21501..HEAD: on this plan's code, builders deleting wrong notes while the gardener never
+  deletes (both spec decisions), the extra fetch in `drop` (the check that the ref is still ended) and glob
+  characters in the cache path for `wissen-check.sh` (edge case, no spec requirement): no change. The other findings
+  are on code of plans nachrichten and evals: cross-machine stop of a local run, old `.claude/slice-run.json` with
+  `refuse`, check-in stop commit without `<call-start>`, eval cost per PR push, a fixed port in score.mjs, hidden
+  checks readable without sandbox, the auto-mode check reading only the orchestrator log (see D2). They go to
+  Suggestions.
 - Screens: none. The plan is type library and no feature is marked ui, so no 360/1280 px screenshots apply.
 - Final E2E after the last code change (1af9d31): `claude plugin validate --strict plugins/slice` passed; `node --test
   plugins/slice/tests/*.test.mjs`: 62 tests, 61 pass, 0 fail, 1 skipped (engines test of plan stand-sicherheit, D1).
@@ -144,6 +156,10 @@
   drops the holder's mark; "stop plan" for a cloud run held by a routine has no `cloudSession` to message; builders
   accept messages from any local session (`crossSessionInbound: accept`).
 - Code of plan evals: report.mjs crashes on a malformed results JSON (its open f4).
+- From the last review: a stop path for a local run held on another machine; repos set up before 0.14 keep
+  `crossSessionInbound: refuse` (a migration or a gate instead of a warning); skill evals only when `plugins/**`
+  changed; a free port per hidden check in score.mjs; hidden checks out of reach of unsandboxed harness builders;
+  the cloud auto-mode check should also read `<id>-worker.jsonl` (D2).
 - Cleanup of merged `slice/run-*` branches on origin (cloud runs push them), behind its own consent.
 - CI (`.github/workflows/ci.yml`) runs `claude plugin test` only for `*.test.ts(x)`, so slice's `*.test.mjs` never run
   there; a step `node --test plugins/slice/tests/*.test.mjs` would catch script regressions before a release.
