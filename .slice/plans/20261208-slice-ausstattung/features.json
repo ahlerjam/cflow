@@ -28,7 +28,7 @@
         "Run `grep -n -i 'frontend-design\\|DESIGN.md' plugins/slice/skills/slice/SKILL.md`",
         "Sees: for features with `ui`, invoke frontend-design when available and `taste`, read DESIGN.md and the design notes in .slice/wissen before building the screen"
       ],
-      "passes": false
+      "passes": true
     },
     {
       "id": "f4",

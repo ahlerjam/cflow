@@ -976,3 +976,20 @@ test('ausstattung f2 setup proposes the builder plugin list after consent, the R
   }
   assert.match(grepLines('README.md', 'builderPlugins'), /\| `builderPlugins` \| none \| Installed plugins/)
 })
+
+const section = (file, from, to) => {
+  const s = readFileSync(join(root, file), 'utf8')
+  return s.slice(s.indexOf(from), s.indexOf(to, s.indexOf(from)))
+}
+
+test('ausstattung f3 screens load frontend-design, taste, DESIGN.md and the design notes first', () => {
+  const s = section('skills/slice/SKILL.md', '## Build', '## Shared memory')
+  assert.match(s, /before building the screen of a feature marked `ui`, invoke the `frontend-design` skill when it is available and the `taste` skill, and read `DESIGN\.md` .* and the design notes in `\.slice\/wissen\/`/)
+})
+
+test('ausstattung f6 the finish step fixes findings in one round, later remarks go to ## Later', () => {
+  const s = section('skills/slice/SKILL.md', '## Finish', '## Rules').replace(/\s+/g, ' ')
+  assert.match(s, /fix the findings of `\/simplify` and `\/code-review` in one round/)
+  assert.match(s, /A second review only checks those fixes for correctness/)
+  assert.match(s, /Remaining style or edge-case remarks go to `<plan>\/progress\.md` under `## Later`, not into new commits/)
+})

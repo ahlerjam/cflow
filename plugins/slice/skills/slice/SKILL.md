@@ -23,6 +23,8 @@ Follow `## Decisions`. Names under `## Access` are env vars: use the value when 
 a fake (stub, fixture, local fake server) and record a decision (see Rules). Write an ADR only for a decision that is costly to reverse and had real
 alternatives (an app of a few files needs none; its README names the stack).
 
+Screens: before building the screen of a feature marked `ui`, invoke the `frontend-design` skill when it is available and the `taste` skill, and read `DESIGN.md` (if the repo has one) and the design notes in `.slice/wissen/`.
+
 Write each feature's steps as tests in the repo's one E2E test file (for screens, the format in the web cookbook)
 and run them against the running app. When a
 feature's tests pass, set its `passes` to true and commit `slice: <id> <title>`; these commits let a resumed session
@@ -81,6 +83,9 @@ When all features pass, work on the diff from the base commit, the parent of the
    `/code-review` rates findings Important, Pre-existing or Nit: fix the Important ones that affect correctness
    against the spec or the quality bar, and security findings of that weight. Skip Pre-existing, Nit and speculative
    cases: fixing every finding adds needless abstraction.
+   One fix round: fix the findings of `/simplify` and `/code-review` in one round. A second review only checks those
+   fixes for correctness. Remaining style or edge-case remarks go to `<plan>/progress.md` under `## Later`, not into
+   new commits.
 3. Run the whole E2E file once more and show the output. For screens, look at each view with the Playwright browser
    tools at 360 and 1280 px, take a screenshot each and judge it against the `taste` skill and the `## Quality bar`;
    fix what fails and rerun the tests.
