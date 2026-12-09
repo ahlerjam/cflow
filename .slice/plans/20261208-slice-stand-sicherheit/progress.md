@@ -26,3 +26,8 @@
   `engines: {"claude-code": ">=2.1.332"}` (the version tested in this run, as the spec decides), README "Tested with
   Claude Code 2.1.332", requirements in README and GUIDE, changelog line; the f1 E2E test is no longer skipped and
   `claude plugin validate --strict` passes.
+
+## Later
+- f1 (`/code-review` nit): the f1 test fails on a machine with Claude Code below the declared minimum, because step 2 of
+  f1 asks that `claude --version` satisfies the range. A contributor on an older version could skip that one assertion
+  if this gets in the way. The version compare also ignores prerelease suffixes.

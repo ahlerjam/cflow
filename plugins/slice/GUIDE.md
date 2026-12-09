@@ -53,7 +53,7 @@ If you close Claude Code during a local run, whether the builder keeps running i
 
 ## Before you start
 
-- [ ] Claude Code 2.1.332 or later, git and Node.js are installed (`claude --version`, `git --version`, `node --version`). slice declares that minimum.
+- [ ] Claude Code 2.1.332 or later, git and Node.js are installed (`claude --version`, `git --version`, `node --version`). slice declares that minimum; versions before 2.1.323 do not check it, so look yourself.
 - [ ] The cflow marketplace is added and slice is installed: `/plugin marketplace add ahlerjam/cflow`, then `/plugin install slice@cflow`. `claude plugin list` shows `slice`.
 - [ ] You have a git repo with a clean `git status`, or an empty folder. In an empty folder setup offers to run `git init` and create the basics.
 - [ ] For an existing app you know how it starts and how it is tested.

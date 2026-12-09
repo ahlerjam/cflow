@@ -42,7 +42,9 @@ test('f1 plugin declares supported Claude Code versions', () => {
   const range = run('jq', ['-r', '.engines["claude-code"]', join(root, '.claude-plugin/plugin.json')]).stdout.trim()
   const min = range.match(/^>=(\d+\.\d+\.\d+)$/)?.[1]
   assert.ok(min, range)
-  const have = run('claude', ['--version']).stdout.match(/\d+\.\d+\.\d+/)[0]
+  const version = run('claude', ['--version'])
+  const have = version.stdout?.match(/\d+\.\d+\.\d+/)?.[0]
+  assert.ok(have, `claude --version: ${version.out}`)
   const n = v => v.split('.').map(Number)
   const [a, b] = [n(have), n(min)]
   assert.ok((a[0] - b[0] || a[1] - b[1] || a[2] - b[2]) >= 0, `${have} satisfies ${range}`)
