@@ -152,6 +152,13 @@
   findings on code of plans nachrichten, evals and stand-sicherheit (check-in stop commit, release concurrency,
   auto-mode check under dontAsk, harness `--out` reuse, secrets-check formats, harness builders and the API key):
   outside this plan's features, and the auto-mode one is open decision D2.
+- Final /code-review medium on 9b21501..HEAD at b34e5fc (the last code change; the full E2E run on it: 63 tests,
+  62 pass, 0 fail, 1 skipped). No change: done worktrees without `--force` keep untracked files such as screenshots
+  and cleanup reports "could not remove" (the safe direction: no work is lost; step 8 still removes worktrees with
+  `--force` at the end of a normal run); branch age by last commit and logs over 14 days are the spec's rules; a tab
+  inside a summary line is an edge case. The rest is code of plans nachrichten (stop during acceptance or gate, the
+  sender rule for "tell plan" from another session, `crossSessionInbound`), stand-sicherheit (auto mode, D2) and
+  evals (release concurrency); see Suggestions.
 - Screens: none. The plan is type library and no feature is marked ui, so no 360/1280 px screenshots apply.
 - Final E2E after the last code change (1af9d31): `claude plugin validate --strict plugins/slice` passed; `node --test
   plugins/slice/tests/*.test.mjs`: 62 tests, 61 pass, 0 fail, 1 skipped (engines test of plan stand-sicherheit, D1).
@@ -169,6 +176,10 @@
   `crossSessionInbound: refuse` (a migration or a gate instead of a warning); skill evals only when `plugins/**`
   changed; a free port per hidden check in score.mjs; hidden checks out of reach of unsandboxed harness builders;
   the cloud auto-mode check should also read `<id>-worker.jsonl` (D2).
+- A stop that arrives while no builder runs (acceptance, gate, push) should still halt the run, e.g. by writing the
+  stop mark whenever the plan is held here; "tell plan" from a session other than `SLICE_ORCH` should count as
+  relayed from the person; `release.yml` could publish first and attach the comparison later.
+- `cleanup.sh` could run `git worktree prune` first and remove done worktrees that hold only untracked build output.
 - Cleanup of merged `slice/run-*` branches on origin (cloud runs push them), behind its own consent.
 - CI (`.github/workflows/ci.yml`) runs `claude plugin test` only for `*.test.ts(x)`, so slice's `*.test.mjs` never run
   there; a step `node --test plugins/slice/tests/*.test.mjs` would catch script regressions before a release.
