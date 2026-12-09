@@ -23,6 +23,12 @@
   lists `would remove worktree …/run-p-done`, `would remove branch slice/run-old`, `would remove log
   …/p-old-worker.jsonl` and changes nothing; the real run prints the same as `removed …`, and `main`, `agent`,
   `slice/run-new`, `slice/run-open` and the running plan's worktree stay.
+- f5: the run skill hands "Pflege starten" to `shape` in quick mode with a fixed brief (as "plan decision" does), so
+  the maintenance plan gets the same readiness gate, start question and run as any plan. "Never on a schedule" also
+  covers the check-in: it skips `parked` plans whose id ends in `-pflege`. `hooks.json` holds no phrases; it runs
+  `session-context.sh`, which routes the phrase, so the f5 grep finds nothing in `hooks.json` itself.
+  Evidence: `node --test --test-name-pattern='wissen f5' plugins/slice/tests/e2e.test.mjs` passes, including the
+  hook's JSON output.
 
 ## Needs decision
 

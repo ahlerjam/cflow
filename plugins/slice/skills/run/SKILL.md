@@ -1,7 +1,7 @@
 ---
 name: run
-description: Runs a saved slice plan with a separate builder session in its own git worktree and run branch, checks readiness first, resumes after turn stops, gates on the tests, fast-forwards the agent branch, logs decisions and the changelog. Also lists, changes, deletes, stops, reports on and sends messages to plans. Use when the person starts a plan after the start question or asks to start (here or in the cloud), stop or list plans, ask how far a run is, turn a decision into a plan, or drain the pending plans.
-when_to_use: /slice:run, "start plan", "check my plans", "prüfe meine Pläne", "set up a check-in routine", "show my plans", "zeig meine Pläne", "plan decision", "stop the run", "stop plan <id>", "Lauf stoppen", "what is running?", "was läuft gerade?", "tell plan <id>", "sag Plan <id>", "message the run", "Nachricht an den Lauf", "how far is the run?", "wie weit ist der Lauf?", "Plan starten", "Plan löschen", "Plan ändern", "start plan <id> in the cloud", "in der Cloud starten", "start all pending plans in the cloud", "starte alle offenen Pläne in der Cloud".
+description: Runs a saved slice plan with a separate builder session in its own git worktree and run branch, checks readiness first, resumes after turn stops, gates on the tests, fast-forwards the agent branch, logs decisions and the changelog. Also lists, changes, deletes, stops, reports on and sends messages to plans. Use when the person starts a plan after the start question or asks to start (here or in the cloud), stop or list plans, ask how far a run is, turn a decision into a plan, start a maintenance plan, or drain the pending plans.
+when_to_use: /slice:run, "start plan", "check my plans", "prüfe meine Pläne", "set up a check-in routine", "show my plans", "zeig meine Pläne", "plan decision", "Pflege starten", "start maintenance", "stop the run", "stop plan <id>", "Lauf stoppen", "what is running?", "was läuft gerade?", "tell plan <id>", "sag Plan <id>", "message the run", "Nachricht an den Lauf", "how far is the run?", "wie weit ist der Lauf?", "Plan starten", "Plan löschen", "Plan ändern", "start plan <id> in the cloud", "in der Cloud starten", "start all pending plans in the cloud", "starte alle offenen Pläne in der Cloud".
 ---
 Slice's plans live on the agent branch under `.slice/plans/<id>/`. The builder is a separate `claude -p` process with a
 `/goal`. This session only prepares the run, starts the builder, resumes it, merges and reports; it builds nothing
@@ -53,6 +53,14 @@ is <name>"), and reaches the builder as `SLICE_ORCH`.
   `slice: update <id>`. Never change a running plan.
 - "plan decision D<n>: <instructions>": read entry `D<n>` in `<agent>/.slice/decisions.md`, then invoke the `shape`
   skill in quick mode with the entry and the instructions; the result is a new, independent plan.
+- "Pflege starten" / "start maintenance": a maintenance plan for code and docs, only on this request. Invoke the `shape`
+  skill in quick mode with this brief; the plan id ends in `-pflege`: "Maintenance of this repo. Look for duplicate
+  code (blocks copied with small changes), rule drift (`CLAUDE.md`, ADRs, `.slice/wissen/` and skills that no longer
+  match the code) and stale docs (README and `docs/` claims that no longer hold). One feature per area with findings,
+  each finding named with its file and an E2E step that shows it fixed. Small commits, one finding each; the normal
+  gate (`testCommand`, acceptance) applies. Quality bar: no file is deleted, no file of another plan changes (never
+  its `features.json`)." It then runs like any plan after the start question. Never schedule it: no routine,
+  `/loop` or cron for it, and "check my plans" never starts a `parked` `-pflege` plan on its own.
 - "tell plan <id>: <text>" / "sag Plan <id>: <text>": a local run: `SendMessage` with the text to the builder `<id>`.
   A cloud run (`"where": "cloud"`): `claude -p "<text>" --cloud <session-id>` (the id at the end of the `cloudSession`
   URL; write the text to `<out>/<id>-msg.txt` with the Write tool and pass `"$(cat <out>/<id>-msg.txt)"`, never the
@@ -89,7 +97,8 @@ is <name>"), and reaches the builder as `SLICE_ORCH`.
   - `halted` for any other reason (red gate, two resumes without progress, acceptance failed twice, stopped by the
     person) and `partial` plans: report only; never resume them on your own.
   - When no plan is running, start the next startable plan: `queued` first, then `parked`, oldest first, only plans
-    whose `dependsOn` plans are all `done` (parked plans wait for exactly this). Never ask the person; a check-in
+    whose `dependsOn` plans are all `done` (parked plans wait for exactly this), but never a `parked` maintenance plan
+    (`-pflege`). Never ask the person; a check-in
     works the pending plans on its own.
   - Drain: after a run you started ends (step 8), start the next startable plan the same way and go on until none is
     startable, then end. A plan that halts or ends `partial` is not retried in this check-in; plans that depend on

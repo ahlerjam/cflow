@@ -819,3 +819,23 @@ test('wissen f4 cleanup deletes live refs on origin that ended over 7 days ago',
   const left = git(dir, 'ls-remote', 'origin', 'refs/heads/slice/live-*').split('\n').map(l => l.split('refs/heads/')[1]).sort()
   assert.deepEqual(left, ['slice/live-p-ended-new', 'slice/live-p-live'])
 })
+
+test('wissen f5 "Pflege starten" writes a maintenance plan and never schedules it', t => {
+  const project = tmp(t)
+  run('mkdir', ['-p', join(project, '.claude')])
+  writeFileSync(join(project, '.claude/slice.json'), '{}\n')
+  const hook = JSON.parse(run('sh', [script('session-context.sh')], { env: { ...gitEnv, CLAUDE_PROJECT_DIR: project, SLICE_RUN: '' } }).stdout)
+  assert.match(hook.hookSpecificOutput.additionalContext, /"Pflege starten" \(a maintenance plan, never scheduled\) and "set up a check-in routine" map to the `run` skill/)
+  assert.match(readFileSync(join(root, 'hooks/hooks.json'), 'utf8'), /scripts\/session-context\.sh/)
+
+  const s = runSkill()
+  assert.match(s.split('\n')[3], /"Pflege starten", "start maintenance"/)
+  const i = s.indexOf('- "Pflege starten" / "start maintenance"')
+  assert.ok(i >= 0)
+  const item = s.slice(i, s.indexOf('\n- ', i + 1))
+  for (const re of [/Invoke the `shape`\s+skill in quick mode/, /duplicate\s+code/, /rule drift/, /stale docs/, /Small commits/,
+    /normal\s+gate \(`testCommand`, acceptance\)/, /no file is deleted, no file of another plan changes/, /Never schedule it/]) {
+    assert.match(item, re)
+  }
+  assert.match(s, /but never a `parked` maintenance plan\s+\(`-pflege`\)/)
+})
