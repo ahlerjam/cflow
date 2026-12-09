@@ -77,9 +77,12 @@ When all features pass, work on the diff from the base commit, the parent of the
 (`git rev-parse "$(git log --format=%H --grep="^slice: plan $SLICE_PLAN\$" -1)^"`):
 1. Claude Code's `/simplify`, then rerun the E2E tests.
 2. `/code-review medium <base>..HEAD`, then check the same diff against `<plan>/spec.md` and each feature's steps: is
-   anything the spec asks for missing? Add `/security-review` when the diff touches authentication, secrets, network
-   input or anything users submit. It needs a remote and asks before it runs (Claude Code 2.1.323+); without a remote,
-   or when the run's permissions do not allow it, have a subagent review `git diff <base>` for security instead.
+   anything the spec asks for missing? Add a security review when the diff touches authentication, secrets, network
+   input or anything users submit. `/security-review` needs a remote and asks before it runs (Claude Code 2.1.323+),
+   and nobody answers in a run session, so do not invoke it here: have a subagent (Agent tool) review
+   `git diff <base>` for security instead. Then write its outcome as a chat line of its own, so the goal check sees
+   it: `Security review (subagent): <findings and what you fixed, or no findings>`. That subagent review is the
+   security review the goal asks for; do not try `/security-review` after it.
    `/code-review` rates findings Important, Pre-existing or Nit: fix the Important ones that affect correctness
    against the spec or the quality bar, and security findings of that weight. Skip Pre-existing, Nit and speculative
    cases: fixing every finding adds needless abstraction.
@@ -90,7 +93,10 @@ When all features pass, work on the diff from the base commit, the parent of the
    tools at 360 and 1280 px, take a screenshot each and judge it against the `taste` skill and the `## Quality bar`;
    fix what fails and rerun the tests.
 
-These steps are part of done: never skip one to save budget or turns. When about three quarters of your turn limit are used,
+These steps are part of done: never skip one to save budget or turns. When the goal check rejects your end, fix what
+it names and commit. What you cannot fix (a test that stays red without a known cause, a step that cannot run here):
+write it to `<plan>/progress.md` under `## Needs decision`, commit, and end with one line; the run control halts the
+run after 3 rejections in a row without a new commit, so further turns without a commit are wasted. When about three quarters of your turn limit are used,
 start no new feature and finish.
 
 ## Rules

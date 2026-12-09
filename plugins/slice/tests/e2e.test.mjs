@@ -1085,3 +1085,80 @@ test('ausstattung MCP stays minimal: builders start with --strict-mcp-config, Co
   assert.match(s, /each file the marker's `builderMcp` lists/)
   assert.match(grepLines('README.md', 'builderMcp'), /\| `builderMcp` \| none \|/)
 })
+
+// Stop hook loop and the security review by a subagent (cflow #25).
+const feedback = reason => JSON.stringify({ type: 'user', message: { role: 'user', content: [{ type: 'text',
+  text: `Stop hook feedback:\n[Done means: every feature … You … [+141 chars]]: ${reason}` }] }, isSynthetic: true })
+
+// A fake builder whose command line holds the marker, a log with <n> rejections and, optionally, a stored count.
+function loopFixture (t, n, stored) {
+  const d = tmp(t)
+  const dir = join(d, 'run')
+  run('mkdir', [dir])
+  repo(dir)
+  const log = join(d, 'p1-worker.jsonl')
+  writeFileSync(log, ['{"type":"system","subtype":"init"}',
+    ...Array.from({ length: n }, (_, i) => feedback(`round ${i + 1}: the f10 test is still "red"`))].join('\n') + '\n')
+  if (stored !== undefined) writeFileSync(`${log}.stops`, `${stored === 'head' ? git(dir, 'rev-parse', 'HEAD') : stored} 0\n`)
+  const marker = `fake-builder-${process.pid}-${Math.random().toString(36).slice(2)}`
+  const builder = spawn('sh', ['-c', `sleep 30; : ${marker}`], { stdio: 'ignore' })
+  t.after(() => builder.kill('SIGKILL'))
+  const watch = env => live(dir, { SLICE_WATCH_PROC: marker, SLICE_WATCH_LOG: log, SLICE_POLL_S: '1', ...env },
+    'watch', 'o1', '0')
+  return { d, dir, log, builder, watch }
+}
+
+test('loop f1 watch ends a builder after 3 rejected ends without a new commit', t => {
+  const { d, log, builder, watch } = loopFixture(t, 3, 'head')
+  const r = watch()
+  assert.equal(r.out.trim(), 'looping 3')
+  assert.equal(readFileSync(join(d, 'p1-loop'), 'utf8'),
+    'stop hook rejected the end 3 times without a new commit: round 3: the f10 test is still "red"\n')
+  assert.ok(existsSync(`${log}.stops`))
+  const deadline = Date.now() + 20000
+  const alive = () => { try { process.kill(builder.pid, 0); return run('ps', ['-o', 'stat=', '-p', String(builder.pid)]).stdout.trim()[0] !== 'Z' } catch { return false } }
+  while (alive() && Date.now() < deadline) spawnSync('sleep', ['0.2'])
+  assert.equal(alive(), false, 'the builder was ended')
+})
+
+test('loop f1 rejections before a new commit, below the limit or without a log do not count', t => {
+  let f = loopFixture(t, 3, 'deadbeef')
+  assert.equal(f.watch().out.trim(), 'running', 'a new HEAD resets the count')
+  assert.match(readFileSync(`${f.log}.stops`, 'utf8'), /^[0-9a-f]{40} 3\n$/)
+  assert.equal(existsSync(join(f.d, 'p1-loop')), false)
+  f = loopFixture(t, 2, 'head')
+  assert.equal(f.watch().out.trim(), 'running')
+  assert.equal(f.watch({ SLICE_STOP_LIMIT: '2' }).out.trim(), 'looping 2')
+  f = loopFixture(t, 5, 'head')
+  assert.equal(f.watch({ SLICE_WATCH_LOG: '' }).out.trim(), 'running')
+  writeFileSync(`${f.log}.stops`, `${git(f.dir, 'rev-parse', 'HEAD')} 9\n`)
+  assert.equal(f.watch().out.trim(), 'running', 'a shorter log (a resume) resets the count')
+  assert.match(readFileSync(`${f.log}.stops`, 'utf8'), / 5\n$/)
+})
+
+test('loop f2 the run control halts on the loop mark and never resumes it', () => {
+  const s = runSkill()
+  assert.match(s, /SLICE_WATCH_LOG=<out>\/<id>-worker\.jsonl <live> watch/)
+  assert.match(s, /`exited`, `looping <n>` or\s+`lost <owner>`/)
+  const i = s.indexOf('Stop hook loop: when the loop mark `<out>/<id>-loop` exists')
+  assert.ok(i >= 0)
+  const para = s.slice(i, s.indexOf('Otherwise, on exit', i))
+  for (const re of [/"stop hook loop: <content>"/, /`halted`/, /no acceptance, no gate, no merge, no resume/,
+    /check-in only reports it/]) assert.match(para, re)
+  assert.match(s, /loop mark `<out>\/<id>-loop` and count `<out>\/<id>-worker\.jsonl\.stops`/)
+  const readme = readFileSync(join(root, 'README.md'), 'utf8')
+  assert.match(readme, /\| Stop hook loop: .* \| `halted` \| no \|/)
+  assert.match(readme, /\| `SLICE_STOP_LIMIT` \| you, optional \|.*default 3 \|/)
+})
+
+test('loop f3 the goal accepts the subagent security review the slice skill asks for', () => {
+  const goal = runSkill().match(/^ {3}`(\/goal Done means: .*)`$/m)?.[1]
+  assert.ok(goal)
+  assert.match(goal, /a subagent review reported in a line starting with Security review \(subagent\): counts/)
+  assert.doesNotMatch(goal, /'/)
+  const builder = readFileSync(join(root, 'skills/slice/SKILL.md'), 'utf8')
+  assert.match(builder, /do not invoke it here: have a subagent \(Agent tool\) review\s+`git diff <base>`/)
+  assert.match(builder, /`Security review \(subagent\): <findings and what you fixed, or no findings>`/)
+  assert.match(builder, /halts the\s+run after 3 rejections in a row without a new commit/)
+  assert.ok(readFileSync(join(root, 'README.md'), 'utf8').includes(goal), 'README shows the same goal')
+})

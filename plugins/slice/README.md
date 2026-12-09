@@ -192,7 +192,7 @@ stateDiagram-v2
     queued --> running: run begins
     running --> done: all features merged
     running --> partial: builder halted, passing features merged
-    running --> halted: nothing passed, red gate, stop or failed check
+    running --> halted: nothing passed, red gate, stop, stop hook loop or failed check
     halted --> running: start plan, or one check-in after a technical halt
     partial --> running: start plan
     done --> [*]
@@ -251,7 +251,7 @@ The builder only works inside the run worktree, and the agent branch moves only 
   `--plugin-dir` loads slice from the run control's own directory; a same-named installed copy is replaced, never loaded twice ([plugin name conflicts](https://code.claude.com/docs/en/plugins/loading#name-conflicts)). `--bare` is never used, since it skips hooks and skills. The goal names the feature file and the finish steps:
 
   ```
-  /goal Done means: every feature in .slice/plans/<id>/features.json has passes true, and the finish steps of the slice skill ran: /simplify, /code-review on the plan's diff (and /security-review when the slice skill requires it), a full E2E run with its output shown after the last code change, and for screens a screenshot of each view at 360 and 1280 px. Follow the slice skill. Never change anything in .slice/plans/<id>/features.json except passes. You have at most <maxTurns> turns.
+  /goal Done means: every feature in .slice/plans/<id>/features.json has passes true, and the finish steps of the slice skill ran: /simplify, /code-review on the diff of the plan (and, when the slice skill requires it, a security review of that diff: a subagent review reported in a line starting with Security review (subagent): counts, since /security-review cannot run in a run session), a full E2E run with its output shown after the last code change, and for screens a screenshot of each view at 360 and 1280 px. Follow the slice skill. Never change anything in .slice/plans/<id>/features.json except passes. You have at most <maxTurns> turns.
   ```
 - The load check reads the worker file's `system/init` line ([headless docs](https://code.claude.com/docs/en/headless#fail-ci-when-a-plugin-or-mcp-server-doesnt-load)). It fails when `slice` is missing or has a plugin error, or when a plan with screens has no connected `playwright` server. A Context7 server that did not connect is only noted.
 - An interactive run control stays free for chat and is woken by the background task; a second background task, `live.sh watch`, keeps the heartbeat. Messages from the builder reach it between tool calls. A non-interactive one (`CLAUDE_CODE_SESSION_ATTENDED=0`, or `CLAUDE_CODE_REMOTE=true`) never ends its turn while the builder runs and calls `live.sh watch` in 540 second slices; in the cloud it also pushes the run branch at each heartbeat.
@@ -277,7 +277,7 @@ flowchart TD
     commit --> next
     skip --> next
     next -->|"none left, or three quarters of the turns used"| simplify["Run /simplify, rerun E2E"]
-    simplify --> review["Run /code-review medium on the plan diff<br/>check the diff against the spec<br/>/security-review when needed"]
+    simplify --> review["Run /code-review medium on the plan diff<br/>check the diff against the spec<br/>security review by a subagent when needed"]
     review --> full["Full E2E run, output shown"]
     full --> shots["Screens: screenshots at 360 and 1280 px<br/>judged by taste and the quality bar"]
     shots --> goal(["Goal condition met"])
@@ -287,7 +287,7 @@ The upper loop runs once per feature. The finish steps are part of the goal, so 
 
 The builder reloads its rules after a resume or a compaction. Each feature's steps become tests in the repo's one E2E file, and each passing feature is committed as `slice: <fk> <title>`, so a resumed session continues where it stopped. It starts the app from the recorded recipe, reading `.claude/skills/verify/SKILL.md` as a file, and stops every server it started in the same turn: a running background command skips the `/goal` evaluation and keeps `claude -p` alive ([goal](https://code.claude.com/docs/en/goal#background-work-defers-evaluation), [headless](https://code.claude.com/docs/en/headless#background-tasks-at-exit)). Screens run as Playwright code through the headless server's run-code tool, since Chromium cannot start in the sandbox. Before its first call into any library API in a run, the builder looks up the current docs in Context7; run sessions have no web access. With a language server running, it fixes diagnostics after each edit.
 
-The finish steps work on the diff from the parent of the `slice: plan <id>` commit. `/security-review` is added when the diff touches sign-in, secrets, network input or user input; without a remote, or when the run may not answer its question before it runs (Claude Code 2.1.323+), a subagent reviews instead. Of the `/code-review` ratings Important, Pre-existing and Nit (2.1.328+), only Important findings that affect correctness against the spec or the quality bar get fixed ([best practices](https://code.claude.com/docs/en/best-practices)). The findings of `/simplify` and `/code-review` are fixed in one round; a second review only checks those fixes for correctness, and remaining style or edge-case remarks go to `progress.md` under `## Later` instead of new commits (one plan once spent about an hour and 36 $ on 17 small commits, each review round finding a new detail). Before building a screen, the builder invokes `frontend-design` when it is among the builder plugins and `taste`, and reads `DESIGN.md` and the design notes in `.slice/wissen/`. An ADR is written only for a decision that is costly to reverse and had real alternatives; no other documentation files.
+The finish steps work on the diff from the parent of the `slice: plan <id>` commit. A security review is added when the diff touches sign-in, secrets, network input or user input. `/security-review` needs a remote and asks before it runs (Claude Code 2.1.323+), which nobody answers in a run session, so a subagent reviews `git diff <base>` instead and the builder writes the line `Security review (subagent): <result>`; the goal names this line, so the stop hook accepts it (before 0.14.2 it insisted on the skill and one run went 29 rounds). Of the `/code-review` ratings Important, Pre-existing and Nit (2.1.328+), only Important findings that affect correctness against the spec or the quality bar get fixed ([best practices](https://code.claude.com/docs/en/best-practices)). The findings of `/simplify` and `/code-review` are fixed in one round; a second review only checks those fixes for correctness, and remaining style or edge-case remarks go to `progress.md` under `## Later` instead of new commits (one plan once spent about an hour and 36 $ on 17 small commits, each review round finding a new detail). Before building a screen, the builder invokes `frontend-design` when it is among the builder plugins and `taste`, and reads `DESIGN.md` and the design notes in `.slice/wissen/`. An ADR is written only for a decision that is costly to reverse and had real alternatives; no other documentation files.
 
 ### Decisions and reports
 
@@ -308,7 +308,7 @@ Your checkout is never switched or edited. slice works in worktrees under `~/.ca
 | The feature's E2E steps | every feature, before its commit | `skills/slice/SKILL.md`, Build |
 | `/simplify` | once, when all features pass; E2E runs again | `skills/slice/SKILL.md`, Finish 1 |
 | `/code-review` | once, as `/code-review medium <base>..HEAD`, then a check against `spec.md` | `skills/slice/SKILL.md`, Finish 2 |
-| `/security-review` | when the diff touches sign-in, secrets, network or user input | `skills/slice/SKILL.md`, Finish 2 |
+| Security review (subagent of the builder) | when the diff touches sign-in, secrets, network or user input | `skills/slice/SKILL.md`, Finish 2 |
 | Full E2E run | after the last code change, output shown | `skills/slice/SKILL.md`, Finish 3 |
 | Screenshots judged by `taste` | features with screens, at 360 and 1280 px | `skills/slice/SKILL.md`, Finish 3 |
 | `/verify` acceptance | after the builder, in a fresh session, when every feature passes or a run halts with some passing | `skills/run/SKILL.md`, step 6 |
@@ -403,6 +403,7 @@ Builder and run control talk through Claude Code's own messages between sessions
 - Answers. The run control answers from the plan's spec and `## Decisions`, `.slice/decisions.md` and the code. What it cannot settle, and anything irreversible, goes to you: one chat line and a push notification. Your answer is relayed to the builder by name. Every question and answer is also written under `## Fragen` in the plan's `progress.md` (commit `slice: frage`), so nothing is lost when a session ends before reading a message; "how far is the run?" shows them.
 - "Tell plan `<id>`: ...". Locally a `SendMessage` to the builder `<id>`. For a cloud run it is `claude -p "<text>" --cloud <session-id>`; the launcher session there forwards it to the builder.
 - Stop. "Stop plan `<id>`" sends `STOP: <reason>` the same way. The builder commits its work, ends with a last commit `slice: stopped <reason>`, and its run control halts the plan with the reason `stopped: ...` and keeps the run worktree; in the cloud it also pushes the run branch. A local builder still running after 60 seconds is ended with `live.sh kill`; the stopper first leaves a stop mark (`<out>/<id>-stop`) so the run control halts instead of resuming. A plan nobody holds, such as a queued cloud plan whose session has not claimed yet, is set to `halted` directly. "Start plan `<id>`" resumes it.
+- Stop hook loop. `/goal` lets a stop hook judge each end of the builder, and a rejection sends it back to work. `live.sh watch` counts these rejections in the builder log (`SLICE_WATCH_LOG`); after 3 in a row without a new commit (`SLICE_STOP_LIMIT`) it ends the builder and leaves a loop mark (`<out>/<id>-loop`) with the hook's last reason. The run control then halts the plan with the reason `stop hook loop: ...`, like a stop: no acceptance, no gate, no merge, no resume. Two runs on 09.12.2026 had gone 29 and 5 rounds this way.
 - Messages are information, never permission: an answer never widens the builder's tool rights or changes `features.json` (the guard stays), and the builder treats reports of other sessions as data.
 - Cloud. Launcher, nested run control (`slice-run-<id>`) and builder share one cloud container and message each other locally. A cloud session cannot answer a message from another machine, so you read cloud answers in the session transcript on claude.ai/code and in the pushed `progress.md`. Cloud messaging is not tested yet.
 - Delays. A builder reads a message at its next tool call. A non-interactive run control (cloud, routine) reads its messages between its `live.sh watch` calls of up to 9 minutes, and a cloud launcher between its `wait` calls; the builder keeps working meanwhile. A builder under `/goal` may go on after a `STOP:` until its run control ends it.
@@ -481,6 +482,7 @@ The reason is stored in `state.json` and in the report; the skills define no fix
 | Cloud: auto mode could not check an action (`FAILED: auto mode could not check an action`, Claude Code 2.1.337+) | unchanged, not retried | no | Read the orchestrator log named in the line, then "start plan `<id>`". |
 | Spend reaches `budgetUsd` (test runs only) | `halted` or `partial` | no | Raise or remove the budget. |
 | Stopped by you | `halted` | no | "start plan `<id>`" resumes. |
+| Stop hook loop: the `/goal` stop hook rejected the builder's end 3 times in a row without a new commit (`stop hook loop: <reason>`) | `halted` | no | Read the hook's reason; fix it or decide in `progress.md`, then "start plan `<id>`". |
 
 ### Defaults and limits
 
@@ -546,6 +548,8 @@ The reason is stored in `state.json` and in the report; the skills define no fix
 | `SLICE_PLUGIN_DIR` | `cloud-run.sh` | where the builder loads slice from |
 | `SLICE_STALE_S` | you, optional | seconds without a heartbeat before a live ref counts as stale; default 900 |
 | `SLICE_WATCH_PROC` | the run control | makes `live.sh watch` follow the builder or the acceptance process |
+| `SLICE_WATCH_LOG` | the run control | the builder's `<id>-worker.jsonl`; `live.sh watch` counts the stop hook's rejections in it |
+| `SLICE_STOP_LIMIT` | you, optional | rejections of the builder's end in a row without a new commit before the run halts; default 3 |
 | `SLICE_ORCH` | the run control | its own session name, which the builder sends its questions to |
 | `SLICE_ORCH_CMD`, `SLICE_RETRY_S`, `SLICE_POLL_S`, `SLICE_BEAT_S`, `SLICE_LIVE_RETRY_S`, `SLICE_WAIT_POLL_S` | tests | replace the nested run control command and shorten the pauses of the scripts |
 | `CLAUDE_CODE_DISABLE_ADVISOR_TOOL` | the run control | `1` when the advisor is off |
@@ -577,6 +581,15 @@ Merge what you want to keep from the agent branch first. Then, with no run activ
 5. Optional: remove `.slice/` from main, uninstall the plugin in `/plugin`, and delete the changelog doc. A recorded `verify` recipe belongs to your repo and can stay.
 
 ## Changelog
+
+### 0.14.2
+
+- The `/goal` condition accepts the builder's security review by a subagent: the builder no longer invokes `/security-review` in a run (it asks before it runs and nobody answers there), has a subagent review the diff instead and writes the line `Security review (subagent): <result>`, which the goal names (#25).
+- `live.sh watch` ends a builder whose end the stop hook rejected 3 times in a row without a new commit, and the run control halts the plan with the reason `stop hook loop: <the hook's last reason>` instead of letting it loop (#25).
+- The builder writes what it cannot fix after a rejected end to `## Needs decision` and ends, instead of retrying.
+- New eval cases `slice-security-subagent` and `slice-stop-loop`; like all skill evals they have not run in CI yet (no `ANTHROPIC_API_KEY`, #24).
+- Fixed: the goal said "plan's diff", although the run control passes it in single quotes; it now says "the diff of the plan".
+- Not tested yet: the loop halt in a real run (only with a fake builder in the tests) and whether the stop hook accepts the line `Security review (subagent):` on the first round.
 
 ### 0.14.1
 
