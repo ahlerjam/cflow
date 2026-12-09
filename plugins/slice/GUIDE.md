@@ -2,6 +2,8 @@
 
 This guide covers everything you do with slice. Read it once before your first run; later the sentences, the tips and the table of problems are enough. The [README](README.md) is the reference for how it works inside.
 
+New in 0.14.0: builders run only with the plugins you choose in setup (`builderPlugins`), talk to the run control through messages, keep a shared memory in `.slice/wissen/`, clean up after themselves and stop polishing after one review round. The [changelog](README.md#changelog) lists everything, including what is not tested yet.
+
 ## What slice does for you
 
 You describe what you want in the Claude Code chat. slice asks the questions a good product owner would ask, writes a plan and then builds it in the background, one feature after another, each one proven by running it.

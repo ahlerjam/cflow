@@ -61,7 +61,7 @@
         "Run the CI version check locally as in ci.yml",
         "Sees it pass"
       ],
-      "passes": false
+      "passes": true
     }
   ]
 }

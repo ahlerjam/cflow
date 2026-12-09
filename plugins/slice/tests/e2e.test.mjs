@@ -1020,3 +1020,20 @@ test('ausstattung f4 a builder with the generated settings starts with slice and
   assert.ok(!plugins.includes('superpowers'), plugins.join(' '))
   assert.ok(!plugins.includes('cockpit'), plugins.join(' '))
 })
+
+test('ausstattung f5 slice ships as 0.14.0 with a changelog of epic #22 and a new version against main', () => {
+  const manifest = join(root, '.claude-plugin/plugin.json')
+  const version = JSON.parse(readFileSync(manifest, 'utf8')).version
+  assert.equal(version, '0.14.0')
+  const changelog = section('README.md', '### 0.14.0', '## Evidence and limits')
+  assert.match(changelog, /epic #22: messages, memory, cleanup, equipment, compatibility and evals/)
+  for (const part of ['Messages (#16)', 'Memory (#17)', 'Cleanup (#18)', 'Equipment (#19)', 'Compatibility (#20)', 'Evals (#21)',
+    'Not tested yet', 'Cloud messaging', 'The plugin list in cloud builders']) {
+    assert.ok(changelog.includes(part), part)
+  }
+  assert.match(readFileSync(join(root, 'GUIDE.md'), 'utf8'), /New in 0\.14\.0: .*\(README\.md#changelog\)/)
+  const base = run('git', ['-C', root, 'merge-base', 'main', 'HEAD']).stdout.trim()
+  const old = run('git', ['-C', root, 'show', `${base}:plugins/slice/.claude-plugin/plugin.json`])
+  assert.equal(old.code, 0, old.out)
+  assert.notEqual(JSON.parse(old.stdout).version, version)
+})

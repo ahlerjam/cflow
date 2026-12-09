@@ -9,7 +9,7 @@ At a glance:
 - A run cost between about 0.6 $ and 10 $ in tests, depending on size. There is no dollar cap, and an hourly routine starts pending plans unattended, so its spend is not capped either.
 - Proven in real runs: the full path locally and in the cloud, the check-in routine end to end, and parallel cloud runs with a safe merge.
 - Not proven or untested: better code than Claude Code alone, cloud builders longer than about 11 minutes, the changelog doc, the web-chat way. The automatic cloud start drives `claude --cloud` through `expect`, which is undocumented. Not tested in a real run yet: the gate's checks of the builder's tests, the acceptance of a partial run and the guard's `onFailure: block`. Takeover of a stale run and the refused second claim ran in the cloud only once or twice each (see [Limits](#limits)); cloud messaging (messages and stops to a cloud run) is not tested yet, and the shorter cloud task is untested.
-- Tested with Claude Code 2.1.318. No minimum version is known.
+- Tested with Claude Code 2.1.318; the builder plugin list of 0.14.0 with 2.1.311. No minimum version is known. The plugin list in cloud builders is untested. What changed: [Changelog](#changelog).
 
 New to slice? The [guide](GUIDE.md) covers everything you do with it. This README is the overview and the reference.
 
@@ -574,6 +574,32 @@ Merge what you want to keep from the agent branch first. Then, with no run activ
 3. Remove the worktrees: `git worktree remove ~/.cache/slice/<repo>/agent` (and any `run-<id>` folder), then `rm -rf ~/.cache/slice/<repo>` and `git worktree prune`.
 4. Delete the branches: `git branch -D agent` and each `slice/run-<id>` (`git branch --list 'slice/run-*'`), and on GitHub `git push origin --delete agent`.
 5. Optional: remove `.slice/` from main, uninstall the plugin in `/plugin`, and delete the changelog doc. A recorded `verify` recipe belongs to your repo and can stay.
+
+## Changelog
+
+### 0.14.0
+
+0.14.0 brings everything in epic #22: messages, memory, cleanup, equipment, compatibility and evals; the parts not tested yet are listed at the end.
+
+Added
+- Messages (#16): builders carry the plan id as their session name and accept native Claude Code messages. The run control answers a builder's question from the plan or asks you; "tell plan" and stop work for local and cloud runs. Questions and answers are logged under `## Fragen` in `progress.md`.
+- Memory (#17): builders read and write a shared memory in `.slice/wissen/` on the agent branch; `wissen-check.sh` says when a short gardener session tidies it before a plan.
+- Cleanup (#18): `cleanup.sh` removes stale run worktrees, merged run branches, ended live refs and old logs before every plan; "Pflege starten" writes a maintenance plan and never schedules it; setup offers a `REVIEW.md`.
+- Equipment (#19): the marker field `builderPlugins` and `scripts/run-settings.mjs`. Builders run with the chosen plugins plus slice; superpowers and cockpit are off by default. Screens load `frontend-design` (when listed) and `taste`, and read `DESIGN.md` and the design notes in `.slice/wissen/`.
+- Compatibility (#20): the headless Playwright server is pinned to an exact version; cloud builders may run background commands for up to 2 hours; a cloud run reports an action auto mode could not check instead of retrying; a merge conflict goes back to the builder once before a halt; `secrets-check.sh` flags live-looking keys in copied `.env` files.
+- Evals (#21): skill eval cases run in CI on every pull request (20 $ cap, reported, not a merge gate); `evals/harness/` compares two slice versions on three fixture plans, and the release workflow runs it (100 $ cap).
+
+Changed
+- Finish step: the findings of `/simplify` and `/code-review` are fixed in one round; a second review only checks those fixes; remaining remarks go to `## Later` in `progress.md`.
+
+Removed
+- The git mailbox (`inbox.mjs`, message commits on the live ref); messages are native Claude Code messages now.
+
+Not tested yet
+- Cloud messaging: messages and stops sent to a cloud run.
+- The plugin list in cloud builders: cloud runs write their settings with the same `run-settings.mjs`, but no cloud run has shown the chosen plugins in its builder yet.
+- A minimum Claude Code version in `plugin.json` (`engines`): it needs Claude Code 2.1.323+, and the build machine has 2.1.311.
+- The builder plugin list ran on Claude Code 2.1.311 only (a real `claude -p` start, see `tests/e2e.test.mjs`).
 
 ## Evidence and limits
 
