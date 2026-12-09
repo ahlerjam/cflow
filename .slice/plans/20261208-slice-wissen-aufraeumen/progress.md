@@ -10,9 +10,23 @@
 - f2: evidence: `node --test --test-name-pattern='wissen f2' plugins/slice/tests/e2e.test.mjs`: 2 pass; the feature
   steps by hand printed `rc=0`, then `INDEX.md: 120 lines (max 100)`, `port.md: no date`, `rc=2`, then
   `no memory yet`, `rc=0`.
+- f4: `cleanup.sh` treats a run worktree as stale when its plan is `done` or `partial` on the agent branch (step 8
+  removes exactly those; `halted` worktrees are kept for the restart rule, `running` ones belong to a live plan).
+  Branches: only local `slice/run-*` merged into the agent branch with a tip older than 7 days; run branches on origin
+  are left alone (deleting on a shared remote is the person's call; see Suggestions). Live refs: only `ended` ones
+  whose tip is older than 7 days, deleted with `--force-with-lease` on the read tip. A freshly deleted ref would let a
+  lost holder's next beat recreate it as live (live.sh sees `none`, not `lost`), so the age keeps that window shut.
+  Logs: `*.jsonl *.err *.log *.json *.txt` directly in `<out>`, over 14 days (`-mmin +20160`); stop marks
+  (`<id>-stop`, no extension) and worktrees are never logs. The agent branch name comes from `agentBranch` in the
+  marker, default `agent`. Housekeeping sits at the end of step 2 of the run skill, so the step numbers stay.
+- f4: evidence: `node --test --test-name-pattern='wissen f4' plugins/slice/tests/e2e.test.mjs`: 2 pass; the dry run
+  lists `would remove worktree …/run-p-done`, `would remove branch slice/run-old`, `would remove log
+  …/p-old-worker.jsonl` and changes nothing; the real run prints the same as `removed …`, and `main`, `agent`,
+  `slice/run-new`, `slice/run-open` and the running plan's worktree stay.
 
 ## Needs decision
 
 ## Suggestions
+- Cleanup of merged `slice/run-*` branches on origin (cloud runs push them), behind its own consent.
 
 ## Fragen

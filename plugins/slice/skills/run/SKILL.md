@@ -194,8 +194,13 @@ of the agent branch, by `<live> end <agent> <id> <owner> <state>`.
    Merge the repo's default branch into the agent branch (`git -C <agent> merge --no-edit <default>`; only read on the
    default branch). A conflict: `git -C <agent> merge --abort`, go on without the merge and record a decision.
    Other runs may have moved origin's agent branch: with a remote, also bring `<agent>` up to date as in step 7.
-   Housekeeping, before every plan (locally and in the cloud), once `<agent>` is up to date:
-   - Gardener: `sh "${SLICE_PLUGIN_DIR:-${CLAUDE_PLUGIN_ROOT}}/scripts/wissen-check.sh" <agent>/.slice/wissen`. Exit 0: skip it.
+   Housekeeping, locally and in the cloud, once `<agent>` is up to date:
+   - Cleanup, before every plan: `sh "${SLICE_PLUGIN_DIR:-${CLAUDE_PLUGIN_ROOT}}/scripts/cleanup.sh" <repo>` removes the run worktrees of
+     `done` and `partial` plans, local run branches merged into the agent branch whose last commit is over 7 days old, live refs that
+     ended more than 7 days ago and logs in `<out>` older than 14 days; never the checkout, the default or agent
+     branch, unmerged branches or the worktree of another plan. Name its lines (one per removal) in one line when you
+     tell the person the run started; a failure is reported, not fatal. `--dry-run` only lists.
+   - Gardener, before every plan: `sh "${SLICE_PLUGIN_DIR:-${CLAUDE_PLUGIN_ROOT}}/scripts/wissen-check.sh" <agent>/.slice/wissen`. Exit 0: skip it.
      Exit 2: its lines are the reasons; start a short Sonnet session in `<agent>` (Bash, timeout 1200000), `<settings>` as in step 4:
      `cd <agent> && claude -p '<GARDEN>' --model sonnet --max-turns 30 --permission-mode dontAsk --permission-prompts none --settings <settings> > <out>/wissen-gardener.jsonl 2>&1`
      `<GARDEN>`, with the reasons (each `'` written as `'\''`) and `<transcript>` (the newest `<out>/*-worker.jsonl`, the last run's transcript, else `none`) filled in:

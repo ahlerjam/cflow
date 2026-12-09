@@ -723,7 +723,7 @@ test('wissen f2 notes without origin or with the same summary need the gardener,
 
 test('wissen f3 the gardener tidies the memory only when the check asks for it', () => {
   const s = runSkill()
-  const i = s.indexOf('   - Gardener:')
+  const i = s.indexOf('   - Gardener, before every plan:')
   assert.ok(i >= 0 && i < s.indexOf('\n3. Run worktree.'), 'gardener runs in step 2, before the run worktree')
   const g = s.slice(i, s.indexOf('\n3. ', i))
   for (const re of [/scripts\/wissen-check\.sh" <agent>\/\.slice\/wissen`\. Exit 0: skip it\./, /Exit 2: its lines are the reasons/,
@@ -733,4 +733,89 @@ test('wissen f3 the gardener tidies the memory only when the check asks for it',
     assert.match(g, re)
   }
   assert.doesNotMatch(g.match(/`You are the slice gardener[^`]*`/)[0], /'/, 'the prompt goes in single quotes')
+})
+
+const daysAgo = n => `${Math.floor(Date.now() / 1000) - n * 86400} +0000`
+
+// A repo `cflowfix` with main, agent and run branches, a done and a running plan's worktree, old and new logs in its
+// slice cache under <d>/cache.
+function cleanupFixture (t) {
+  const d = tmp(t)
+  const dir = join(d, 'cflowfix')
+  run('mkdir', ['-p', dir])
+  repo(dir)
+  const out = join(d, 'cache/slice/cflowfix')
+  const env = { ...gitEnv, XDG_CACHE_HOME: join(d, 'cache') }
+  const commitOn = (branch, from, file, date) => {
+    git(dir, 'checkout', '-qb', branch, from)
+    writeFileSync(join(dir, file), file)
+    git(dir, 'add', '.')
+    assert.equal(run('git', ['-C', dir, 'commit', '-qm', file], { env: { ...gitEnv, GIT_COMMITTER_DATE: date, GIT_AUTHOR_DATE: date } }).code, 0)
+  }
+  git(dir, 'branch', 'agent', 'main')
+  commitOn('slice/run-old', 'agent', 'old.txt', daysAgo(10))
+  git(dir, 'checkout', '-q', 'agent')
+  git(dir, 'merge', '-q', '--ff-only', 'slice/run-old')
+  commitOn('slice/run-new', 'agent', 'new.txt', daysAgo(0))
+  git(dir, 'checkout', '-q', 'agent')
+  git(dir, 'merge', '-q', '--ff-only', 'slice/run-new')
+  commitOn('slice/run-open', 'agent', 'open.txt', daysAgo(10))
+  git(dir, 'checkout', '-q', 'agent')
+  run('mkdir', ['-p', join(dir, '.slice/plans/p-done'), join(dir, '.slice/plans/p-run'), out])
+  writeFileSync(join(dir, '.slice/plans/p-done/state.json'), '{"state": "done"}\n')
+  writeFileSync(join(dir, '.slice/plans/p-run/state.json'), '{"state": "running"}\n')
+  git(dir, 'add', '.')
+  git(dir, 'commit', '-qm', 'plans')
+  git(dir, 'checkout', '-q', 'main')
+  for (const id of ['p-done', 'p-run']) git(dir, 'worktree', 'add', '-q', '-b', `slice/run-${id}`, join(out, `run-${id}`), 'agent')
+  for (const [f, days] of [['p-old-worker.jsonl', 20], ['p-new-worker.jsonl', 1], ['p-old-stop', 20]]) {
+    writeFileSync(join(out, f), 'x\n')
+    run('touch', ['-d', `${days} days ago`, join(out, f)])
+  }
+  return { dir, out, env }
+}
+
+const branches = dir => git(dir, 'for-each-ref', '--format=%(refname:short)', 'refs/heads').split('\n').sort()
+
+test('wissen f4 cleanup removes stale worktrees, branches and logs, and lists them first with --dry-run', t => {
+  const { dir, out, env } = cleanupFixture(t)
+  const before = branches(dir)
+  const expected = [`worktree ${join(out, 'run-p-done')}`, 'branch slice/run-old', `log ${join(out, 'p-old-worker.jsonl')}`]
+
+  let r = run('sh', [script('cleanup.sh'), '--dry-run', dir], { env })
+  assert.equal(r.code, 0, r.out)
+  assert.deepEqual(r.out.trim().split('\n'), expected.map(e => `would remove ${e}`))
+  assert.deepEqual(branches(dir), before)
+  assert.ok(existsSync(join(out, 'run-p-done')) && existsSync(join(out, 'p-old-worker.jsonl')))
+
+  r = run('sh', [script('cleanup.sh'), dir], { env })
+  assert.equal(r.code, 0, r.out)
+  assert.deepEqual(r.out.trim().split('\n'), expected.map(e => `removed ${e}`))
+  assert.deepEqual(branches(dir), ['agent', 'main', 'slice/run-new', 'slice/run-open', 'slice/run-p-done', 'slice/run-p-run'])
+  assert.equal(existsSync(join(out, 'run-p-done')), false)
+  for (const f of ['run-p-run', 'p-new-worker.jsonl', 'p-old-stop']) assert.ok(existsSync(join(out, f)), f)
+  assert.equal(git(dir, 'rev-parse', '--abbrev-ref', 'HEAD'), 'main')
+  assert.equal(git(dir, 'status', '--porcelain'), '')
+  assert.equal(run('sh', [script('cleanup.sh'), dir], { env }).out, '', 'a second run finds nothing')
+
+  const skill = grepLines('skills/run/SKILL.md', 'cleanup.sh')
+  assert.match(skill, /- Cleanup, before every plan: `sh "\$\{SLICE_PLUGIN_DIR:-\$\{CLAUDE_PLUGIN_ROOT\}\}\/scripts\/cleanup\.sh" <repo>`/)
+  assert.ok(runSkill().indexOf('- Cleanup,') > runSkill().indexOf('Housekeeping, locally and in the cloud'))
+})
+
+test('wissen f4 cleanup deletes live refs on origin that ended over 7 days ago', t => {
+  const { clone: dir } = cloudFixture(t)
+  const env = { ...gitEnv, XDG_CACHE_HOME: tmp(t) }
+  const end = (id, days) => {
+    const e = { GIT_COMMITTER_DATE: daysAgo(days) }
+    run('sh', [script('live.sh'), 'claim', dir, id, 'o1', 'local'], { env: { ...gitEnv, ...e } })
+    assert.equal(run('sh', [script('live.sh'), 'end', dir, id, 'o1', 'done'], { env: { ...gitEnv, ...e } }).out.trim(), 'ended')
+  }
+  end('p-ended-old', 10)
+  end('p-ended-new', 1)
+  run('sh', [script('live.sh'), 'claim', dir, 'p-live', 'o1', 'local'], { env: { ...gitEnv, GIT_COMMITTER_DATE: daysAgo(10) } })
+  assert.deepEqual(run('sh', [script('cleanup.sh'), '--dry-run', dir], { env }).out.trim().split('\n'), ['would remove lock slice/live-p-ended-old'])
+  assert.deepEqual(run('sh', [script('cleanup.sh'), dir], { env }).out.trim().split('\n'), ['removed lock slice/live-p-ended-old'])
+  const left = git(dir, 'ls-remote', 'origin', 'refs/heads/slice/live-*').split('\n').map(l => l.split('refs/heads/')[1]).sort()
+  assert.deepEqual(left, ['slice/live-p-ended-new', 'slice/live-p-live'])
 })
