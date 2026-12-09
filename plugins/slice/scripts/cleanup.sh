@@ -35,24 +35,27 @@ remove() {
   fi
 }
 
-state() {
-  g show "refs/heads/$agent:.slice/plans/$1/state.json" 2>/dev/null | sed -n 's/.*"state" *: *"\([a-z]*\)".*/\1/p'
+# stale <branch>: a run branch whose plan is done or partial on the agent branch; its worktree goes.
+stale() {
+  case $1 in slice/run-*) ;; *) return 1 ;; esac
+  case $(g show "refs/heads/$agent:.slice/plans/${1#slice/run-}/state.json" 2>/dev/null |
+    sed -n 's/.*"state" *: *"\([a-z]*\)".*/\1/p') in done|partial) return 0 ;; esac
+  return 1
 }
 
 # Every worktree but the first, the person's checkout: "<path>\t<branch>".
 g worktree list --porcelain | awk '/^worktree /{ p = substr($0, 10); n++ } /^branch /{ if (n > 1) print p "\t" substr($0, 8) }' |
   while IFS='	' read -r path branch; do
-    case $branch in refs/heads/slice/run-*)
-      case $(state "${branch#refs/heads/slice/run-}") in done|partial)
-        remove "worktree $path" g worktree remove --force "$path" ;;
-      esac ;;
-    esac
+    stale "${branch#refs/heads/}" && remove "worktree $path" g worktree remove --force "$path"
   done
 
+# Checked out after the worktrees above are gone (also in a dry run): the checkout's branch and those of kept worktrees.
 checked=$(g worktree list --porcelain)
+main=$(g symbolic-ref -q --short HEAD)
 g for-each-ref --format='%(refname:short) %(committerdate:unix)' 'refs/heads/slice/run-*' | while read -r b ct; do
   [ "$ct" -lt "$week" ] || continue
-  printf '%s\n' "$checked" | grep -qx "branch refs/heads/$b" && continue
+  [ "$b" = "$main" ] && continue
+  printf '%s\n' "$checked" | grep -qx "branch refs/heads/$b" && ! stale "$b" && continue
   g merge-base --is-ancestor "refs/heads/$b" "refs/heads/$agent" 2>/dev/null || continue
   remove "branch $b" g branch -D "$b"
 done

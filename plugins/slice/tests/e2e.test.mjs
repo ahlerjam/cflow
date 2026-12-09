@@ -679,7 +679,7 @@ test('wissen f1 builders read and write a shared memory', () => {
     assert.match(s, re)
   }
   const r = grepLines('skills/run/SKILL.md', 'wissen')
-  assert.match(r, /'\/verify .*show `git diff <base> -- \.slice\/wissen\/`/)
+  assert.match(r, /'\/verify .*show `git diff <fork> -- \.slice\/wissen\/`/)
   assert.match(r, /Shared memory: the diff of `\.slice\/wissen\/` in this run/)
 })
 
@@ -697,6 +697,7 @@ test('wissen f2 the memory check says when the gardener is needed', t => {
   let r = wissenCheck(w)
   assert.equal(r.code, 0, r.out)
   assert.equal(r.out, '')
+  assert.equal(wissenCheck(`${w}/`).out, '', 'a trailing slash changes nothing')
 
   writeFileSync(join(w, 'INDEX.md'), lines(120))
   writeFileSync(join(w, 'port.md'), 'The dev server uses port 5173\nOrigin: plan 20261208-x\n')
@@ -729,7 +730,7 @@ test('wissen f3 the gardener tidies the memory only when the check asks for it',
   for (const re of [/scripts\/wissen-check\.sh" <agent>\/\.slice\/wissen`\. Exit 0: skip it\./, /Exit 2: its lines are the reasons/,
     /claude -p '<GARDEN>' --model sonnet --max-turns 30/, /fix wrong notes, merge duplicates/, /Never delete a file/,
     /moved to <file>/, /CONFLICT: <file> <file>: <what>/, /never a features\.json/, /Commit as slice: wissen\./,
-    /--no-renames --name-status HEAD~1 HEAD/, /revert --no-edit HEAD/]) {
+    /--no-renames --name-status <pre> HEAD/, /revert --no-edit <pre>\.\.HEAD/]) {
     assert.match(g, re)
   }
   assert.doesNotMatch(g.match(/`You are the slice gardener[^`]*`/)[0], /'/, 'the prompt goes in single quotes')
@@ -754,13 +755,17 @@ function cleanupFixture (t) {
     git(dir, 'checkout', '-q', 'agent')
     if (merged) git(dir, 'merge', '-q', '--ff-only', `slice/run-${name}`)
   }
-  run('mkdir', ['-p', join(dir, '.slice/plans/p-done'), join(dir, '.slice/plans/p-run'), out])
-  writeFileSync(join(dir, '.slice/plans/p-done/state.json'), '{"state": "done"}\n')
-  writeFileSync(join(dir, '.slice/plans/p-run/state.json'), '{"state": "running"}\n')
+  // p-old-partial's run branch is merged and 10 days old, so its branch goes too once its worktree is gone.
+  const plans = [['p-done', 'done', 'agent'], ['p-run', 'running', 'agent'], ['p-old-partial', 'partial', 'slice/run-old']]
+  for (const [id, state] of plans) {
+    run('mkdir', ['-p', join(dir, '.slice/plans', id)])
+    writeFileSync(join(dir, '.slice/plans', id, 'state.json'), `{"state": "${state}"}\n`)
+  }
   git(dir, 'add', '.')
   git(dir, 'commit', '-qm', 'plans')
   git(dir, 'checkout', '-q', 'main')
-  for (const id of ['p-done', 'p-run']) git(dir, 'worktree', 'add', '-q', '-b', `slice/run-${id}`, join(out, `run-${id}`), 'agent')
+  run('mkdir', ['-p', out])
+  for (const [id, , from] of plans) git(dir, 'worktree', 'add', '-q', '-b', `slice/run-${id}`, join(out, `run-${id}`), from)
   for (const [f, days] of [['p-old-worker.jsonl', 20], ['p-new-worker.jsonl', 1], ['p-old-stop', 20]]) {
     writeFileSync(join(out, f), 'x\n')
     run('touch', ['-d', `${days} days ago`, join(out, f)])
@@ -773,7 +778,8 @@ const branches = dir => git(dir, 'for-each-ref', '--format=%(refname:short)', 'r
 test('wissen f4 cleanup removes stale worktrees, branches and logs, and lists them first with --dry-run', t => {
   const { dir, out, env } = cleanupFixture(t)
   const before = branches(dir)
-  const expected = [`worktree ${join(out, 'run-p-done')}`, 'branch slice/run-old', `log ${join(out, 'p-old-worker.jsonl')}`]
+  const expected = [`worktree ${join(out, 'run-p-done')}`, `worktree ${join(out, 'run-p-old-partial')}`, 'branch slice/run-old',
+    'branch slice/run-p-old-partial', `log ${join(out, 'p-old-worker.jsonl')}`]
 
   let r = run('sh', [script('cleanup.sh'), '--dry-run', dir], { env })
   assert.equal(r.code, 0, r.out)
@@ -785,7 +791,7 @@ test('wissen f4 cleanup removes stale worktrees, branches and logs, and lists th
   assert.equal(r.code, 0, r.out)
   assert.deepEqual(r.out.trim().split('\n'), expected.map(e => `removed ${e}`))
   assert.deepEqual(branches(dir), ['agent', 'main', 'slice/run-new', 'slice/run-open', 'slice/run-p-done', 'slice/run-p-run'])
-  assert.equal(existsSync(join(out, 'run-p-done')), false)
+  for (const w of ['run-p-done', 'run-p-old-partial']) assert.equal(existsSync(join(out, w)), false, w)
   for (const f of ['run-p-run', 'p-new-worker.jsonl', 'p-old-stop']) assert.ok(existsSync(join(out, f)), f)
   assert.equal(git(dir, 'rev-parse', '--abbrev-ref', 'HEAD'), 'main')
   assert.equal(git(dir, 'status', '--porcelain'), '')
@@ -827,7 +833,7 @@ test('wissen f5 "Pflege starten" writes a maintenance plan and never schedules i
   assert.ok(i >= 0)
   const item = s.slice(i, s.indexOf('\n- ', i + 1))
   for (const re of [/Invoke the `shape`\s+skill in quick mode/, /duplicate\s+code/, /rule drift/, /stale docs/, /Small commits/,
-    /normal\s+gate \(`testCommand`, acceptance\)/, /no file is deleted, no file of another plan changes/, /Never schedule it/, /"check my plans" skips it/]) {
+    /normal\s+gate \(`testCommand`, acceptance\)/, /no file is deleted, no file of another plan changes/, /Never schedule it/, /"check my plans" starts it only once the person started it \(`queued`\), never while `parked`/]) {
     assert.match(item, re)
   }
   assert.match(s, /but never a `parked` maintenance plan\s+\(`-pflege`\)/)

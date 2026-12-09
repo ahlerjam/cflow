@@ -270,7 +270,7 @@ case $cmd in
 
   drop)
     has_remote || exit 0
-    read_tip || { echo offline; exit 0; }
+    read_tip || { echo offline; exit 1; }
     describe
     [ "$S_KIND" = ended ] || { printf '%s\n' "$S_LINE"; exit 3; }
     g push -q --force-with-lease="$RB:$TIP" origin ":$RB" >/dev/null 2>&1 || exit 1

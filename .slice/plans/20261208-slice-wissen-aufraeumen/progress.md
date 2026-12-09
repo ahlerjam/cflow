@@ -44,6 +44,19 @@
   cleanup at run teardown instead of a sweep (the spec decides the sweep before every plan); prompts as template
   files (the skill keeps its prompts inline like `<GOAL>`); one shared conventions file (the spec wants the format
   left to the builder); fewer phrase checks in the skill tests (the feature steps are grep checks on that text).
+- /code-review medium e533296..HEAD: 10 findings. Fixed: the acceptance and the report diff `.slice/wissen/` against
+  `<fork>` (`git merge-base <agentBranch> HEAD`), not the plan base, so other plans' and the gardener's notes are not
+  judged or credited as this run's; the restore after a second `wissen FAIL` uses `git restore --source=<fork>
+  --staged --worktree`, which also removes notes added since (checked by hand: works when the directory did not
+  exist at the fork); the gardener check covers every commit since `<pre>` (HEAD before it started), not only a
+  HEAD named `slice: wissen`; `live.sh drop` exits 1 when origin is unreachable, so cleanup does not report a removal
+  that did not happen; a `queued` maintenance plan (the person started it) may run from a check-in, a `parked` one
+  never, and the text says so; `--dry-run` lists the branch of a done or partial worktree it would remove, as the real
+  run deletes it (new fixture plan `p-old-partial`); `wissen-check.sh dir/` with a trailing slash works.
+  Skipped: force removal of a done worktree while another local session still finishes that plan (local runs are one
+  after another; step 8 removes the same worktree with `--force` anyway); builders may delete a wrong note while the
+  gardener and maintenance plans never delete (both are the spec's decisions); halted plans' logs older than 14 days
+  go too (the spec names 14 days for all logs).
 
 ## Needs decision
 

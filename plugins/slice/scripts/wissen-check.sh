@@ -8,7 +8,7 @@ if [ $# -ne 1 ]; then
   sed -n '2,5p' "$0" >&2
   exit 1
 fi
-dir=$1
+dir=${1%/}
 if [ ! -d "$dir" ]; then
   echo 'no memory yet'
   exit 0
