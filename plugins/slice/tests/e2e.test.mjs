@@ -743,7 +743,7 @@ test('wissen f3 the gardener tidies the memory only when the check asks for it',
   const i = s.indexOf('   - Gardener, before every plan:')
   assert.ok(i >= 0 && i < s.indexOf('\n3. Run worktree.'), 'gardener runs in step 2, before the run worktree')
   const g = s.slice(i, s.indexOf('\n3. ', i))
-  for (const re of [/scripts\/wissen-check\.sh" <agent>\/\.slice\/wissen`\. Exit 0: skip it\./, /Exit 2: its lines are the reasons/,
+  for (const re of [/scripts\/wissen-check\.sh" <agent>\/\.slice\/wissen`\. Exit 0: skip it\./, /Exit 2, and `git -C <agent> status --porcelain` prints nothing \(else skip it and say why\): its lines are the reasons/,
     /claude -p '<GARDEN>' --model sonnet --max-turns 30/, /fix wrong notes, merge duplicates/, /Never delete a file/,
     /moved to <file>/, /CONFLICT: <file> <file>: <what>/, /never a features\.json/, /Commit as slice: wissen\./,
     /--no-renames --name-status <pre> HEAD/, /status\s+--porcelain/, /merge-base --is-ancestor <pre> HEAD/,

@@ -143,6 +143,15 @@
   `refuse`, check-in stop commit without `<call-start>`, eval cost per PR push, a fixed port in score.mjs, hidden
   checks readable without sandbox, the auto-mode check reading only the orchestrator log (see D2). They go to
   Suggestions.
+- /code-review medium on 9b21501..HEAD after 1cd537f (glob fix in wissen-check). Fixed in this plan's code: the
+  gardener starts only on a clean `<agent>` worktree, so its check sees only what it left and the undo never
+  touches other files; `cleanup.sh` removes done worktrees without `--force` (git keeps one with the person's
+  changes and cleanup says "could not remove"; checked by hand: a worktree holding only a gitignored `.env` is
+  removed, one with a modified file stays); the branch loop uses `%(refname:lstrip=2)` so a same-named tag does not
+  turn names into `heads/…`. Not changed: logs of halted plans older than 14 days (the spec's rule for all logs);
+  findings on code of plans nachrichten, evals and stand-sicherheit (check-in stop commit, release concurrency,
+  auto-mode check under dontAsk, harness `--out` reuse, secrets-check formats, harness builders and the API key):
+  outside this plan's features, and the auto-mode one is open decision D2.
 - Screens: none. The plan is type library and no feature is marked ui, so no 360/1280 px screenshots apply.
 - Final E2E after the last code change (1af9d31): `claude plugin validate --strict plugins/slice` passed; `node --test
   plugins/slice/tests/*.test.mjs`: 62 tests, 61 pass, 0 fail, 1 skipped (engines test of plan stand-sicherheit, D1).
