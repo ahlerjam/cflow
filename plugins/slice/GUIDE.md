@@ -150,6 +150,7 @@ A plain question about the code ("what does this function do?") is answered norm
 | "Stop the run", "Stop plan `<id>`" | Sends the builder a stop message; it commits its work and ends. A local builder still running after 60 seconds is ended. The work is kept. |
 | "Tell plan `<id>`: ..." | Sends a hint, an answer or information to a running builder. It reads it at its next tool call and notes it with its answer under `## Fragen` in the plan's `progress.md`. |
 | "Plan decision D2: …" | Turns decision D2 into a new plan with your instructions. |
+| "Pflege starten" | Plans maintenance of code and docs (duplicate code, rules that drifted from the code, stale docs) and asks whether to start it. Never runs on a schedule. |
 | "Change plan `<id>`: …", "Delete plan `<id>`" | Edits or removes a plan that is not running. |
 | "Start all pending plans in the cloud" | One cloud session per pending plan that waits for nothing. |
 | "Check my plans" | Resumes, starts the next plans one after another, reports what needs you. |
