@@ -37,7 +37,7 @@
         "Start a fixture builder with the generated settings: `claude -p 'say ok' --settings <generated> --model haiku --output-format stream-json --verbose --max-budget-usd 0.2 | head -5`",
         "Sees in the `system/init` line `slice` and frontend-design among the plugins and superpowers absent"
       ],
-      "passes": false
+      "passes": true
     },
     {
       "id": "f6",

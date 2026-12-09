@@ -993,3 +993,30 @@ test('ausstattung f6 the finish step fixes findings in one round, later remarks 
   assert.match(s, /A second review only checks those fixes for correctness/)
   assert.match(s, /Remaining style or edge-case remarks go to `<plan>\/progress\.md` under `## Later`, not into new commits/)
 })
+
+test('ausstattung f4 a builder with the generated settings starts with slice and the chosen plugins only', { timeout: 180000 }, async t => {
+  const installed = JSON.parse(run('claude', ['plugin', 'list', '--json']).stdout)
+  const ids = installed.map(p => p.id)
+  const design = 'frontend-design@anthropic-plugin-directory'
+  if (!ids.includes(design) || !ids.some(id => id.startsWith('superpowers@'))) {
+    t.skip(`needs ${design} and superpowers installed`)
+    return
+  }
+  const dir = tmp(t)
+  writeFileSync(join(dir, 'installed.json'), JSON.stringify(installed))
+  writeFileSync(join(dir, 'marker.json'), JSON.stringify({ builderPlugins: [design] }))
+  const r = run('node', [script('run-settings.mjs'), join(dir, 'marker.json'), join(root, 'profiles/run.json'), join(dir, 'installed.json')])
+  assert.equal(r.code, 0, r.out)
+  // Sandbox off for the same reason as runSettings(): a nested sandbox hangs.
+  writeFileSync(join(dir, 'settings.json'), JSON.stringify({ ...JSON.parse(r.stdout), sandbox: { enabled: false } }))
+  const p = session(t, dir, 'builder', ['say ok', '--settings', join(dir, 'settings.json'),
+    '--output-format', 'stream-json', '--verbose'])
+  const initLine = () => readOr(join(dir, 'builder.out')).split('\n').find(l => l.includes('"subtype":"init"'))
+  assert.ok(await until(initLine, 120000), readOr(join(dir, 'builder.err')))
+  p.kill()
+  const plugins = JSON.parse(initLine()).plugins.map(x => x.name)
+  assert.ok(plugins.includes('slice'), plugins.join(' '))
+  assert.ok(plugins.includes('frontend-design'), plugins.join(' '))
+  assert.ok(!plugins.includes('superpowers'), plugins.join(' '))
+  assert.ok(!plugins.includes('cockpit'), plugins.join(' '))
+})
