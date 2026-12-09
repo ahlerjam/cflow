@@ -1060,5 +1060,10 @@ test('ausstattung f5 slice ships as 0.14.0 with a changelog of epic #22 and a ne
 test('ausstattung f1 a bare plugin name in builderPlugins keeps that plugin from any marketplace', () => {
   const r = builderSettings('marker-names.json')
   assert.equal(r.code, 0, r.out)
-  assert.equal(JSON.parse(r.stdout).enabledPlugins['frontend-design@anthropic-plugin-directory'], undefined)
+  assert.deepEqual(JSON.parse(r.stdout).enabledPlugins, {
+    'playwright@claude-plugins-official': false,
+    'superpowers@anthropic-plugin-directory': false,
+    'cockpit@cflow': false,
+    'humanizer@cflow': false
+  })
 })

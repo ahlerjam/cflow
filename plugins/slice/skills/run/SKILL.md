@@ -131,12 +131,12 @@ is <name>"), and reaches the builder as `SLICE_ORCH`.
   claude.ai/code/routines.
 - Restart of a `halted`, `partial` or stopped plan, or a `running` one found dead: remove a leftover stop mark
   `<out>/<id>-stop`, then claim first with a new `<owner>`
-  as in step 3 (exit 3: stop there), then kill a builder left over on this machine (`<live> kill`). Keep
+  as in step 3 (exit 3: stop there), then kill a builder left over on this machine (`<live> kill`), then write `<settings>` as in step 4. Keep
   `sessionId` in `state.json` while the old builder session can be resumed; `<uuid>` is then that `sessionId`. If
   `<run>` exists, resume the builder with `--resume <sessionId>` (resume rules in step 6). Otherwise
   `git worktree add <run> slice/run-<id>` (no `-b`) and resume. The branch only on origin (a cloud VM was lost):
   `git fetch origin slice/run-<id>`, then `git worktree add -b slice/run-<id> <run> origin/slice/run-<id>`. A
-  worktree added here gets the person's gitignored files copied in as in step 3 before the resume. Write `<settings>` as in step 4 before any resume or fresh start. The old
+  worktree added here gets the person's gitignored files copied in as in step 3 before the resume. The old
   builder session is gone with the VM, and so it is whenever `--resume` fails with an unknown session: start a fresh
   builder (new `<uuid>`, written as the new `sessionId` in `state.json`); it continues from the pushed commits. The
   run branch nowhere (not local, and `git ls-remote --exit-code --heads origin slice/run-<id>` exits 2; the session
@@ -209,7 +209,7 @@ of the agent branch, by `<live> end <agent> <id> <owner> <state>`.
      says what it removes and never touches). Name its lines (one per removal) in one line when you tell the person the
      run started; a failure is reported, not fatal.
    - Gardener, before every plan: `sh "${SLICE_PLUGIN_DIR:-${CLAUDE_PLUGIN_ROOT}}/scripts/wissen-check.sh" <agent>/.slice/wissen`. Exit 0: skip it.
-     Exit 2, and `git -C <agent> status --porcelain` prints nothing (else skip it and say why): its lines are the reasons; note `<pre>` (`git -C <agent> rev-parse HEAD`) and start a short Sonnet session in `<agent>` (Bash, timeout 1200000), `<settings>` the base settings file of step 4 (not the builder's):
+     Exit 2, and `git -C <agent> status --porcelain` prints nothing (else skip it and say why): its lines are the reasons; note `<pre>` (`git -C <agent> rev-parse HEAD`) and start a short Sonnet session in `<agent>` (Bash, timeout 1200000), `<settings>` written now as in step 4:
      `cd <agent> && claude -p '<GARDEN>' --model sonnet --max-turns 30 --permission-mode dontAsk --permission-prompts none --settings <settings> > <out>/wissen-gardener.jsonl 2>&1`
      `<GARDEN>`, with the reasons (each `'` written as `'\''`) and `<transcript>` (the newest `<out>/*-worker.jsonl`, the last run's transcript, else `none`) filled in:
      `You are the slice gardener for .slice/wissen/, the memory that builders share. Reasons: <reasons>. Check each note against the code and the last run transcript <transcript>: fix wrong notes, merge duplicates into one note, keep INDEX.md at most 100 lines, give every note a date and an origin. Never delete a file: a note merged into another keeps one line, moved to <file>. Two notes that contradict and that neither the code nor the transcript settles: keep both and add a line CONFLICT: <file> <file>: <what>. Change nothing outside .slice/wissen/, never a features.json. Commit as slice: wissen.`

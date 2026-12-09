@@ -524,7 +524,7 @@ The reason is stored in `state.json` and in the report; the skills define no fix
 
 ### Run profiles
 
-`profiles/run.json` is the base of `.claude/slice-run.json`. Before each run, `scripts/run-settings.mjs <marker> <base-profile> <installed.json>` writes the builder's settings: the base (`.claude/slice-run.json`, or `profiles/cloud.json` in the cloud) plus `enabledPlugins` false for every installed plugin (`claude plugin list --json`) not in `builderPlugins`. slice always stays on. `profiles/cloud.json` has the same permissions and environment, without the sandbox and without `worktree.bgIsolation`, and is used as it is. Only `cloud.json` sets `BASH_DEFAULT_BACKGROUND_TIMEOUT_MS=7200000` (Claude Code 2.1.336+), so cloud builders may run background commands for up to 2 hours.
+`profiles/run.json` is the base of `.claude/slice-run.json`. Before every start and restart (and before the gardener), `scripts/run-settings.mjs <marker> <base-profile> <installed.json>` writes the builder's settings: the base (`.claude/slice-run.json`, or `profiles/cloud.json` in the cloud) plus `enabledPlugins` false for every installed plugin (`claude plugin list --json`) not in `builderPlugins`. slice always stays on. `profiles/cloud.json` has the same permissions and environment, without the sandbox and without `worktree.bgIsolation`, and is used as it is. Only `cloud.json` sets `BASH_DEFAULT_BACKGROUND_TIMEOUT_MS=7200000` (Claude Code 2.1.336+), so cloud builders may run background commands for up to 2 hours.
 
 | Setting | Value | Why |
 | :- | :- | :- |

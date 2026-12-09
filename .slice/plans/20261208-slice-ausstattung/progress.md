@@ -26,6 +26,9 @@
 
 - Review: the readiness check warns about a missing language server only by the enabled plugins; it could also
   check that `builderPlugins` keeps the `*-lsp` plugin.
+- Second review: a `builderPlugins` value that is not a list (a string) falls back to the pre-0.14.0 default without a
+  warning; a failed `run-settings.mjs` leaves `<id>-settings.tmp` and the previous `<id>-settings.json`; the f5 test
+  prefers `origin/main` over a local `main` that may be ahead.
 
 ## Finish
 - Review base: `49c28b3` (the run's start). The parent of the `slice: plan` commit also holds the evals merge that came
@@ -37,3 +40,8 @@
   temp file and `mv`), the gardener uses the base settings again as before 0.14.0; bare names in `builderPlugins` match
   any marketplace; a wrong `plugin list` shape gives a `run-settings:` message; f4 skips when `claude plugin list`
   fails, f5 skips its version comparison on main, `section()` asserts its markers.
+- Second review (9bcabeb..HEAD, fixes only): the gardener writes the filtered `<settings>` itself again (with the base
+  it would have run with superpowers on), the restart rule writes `<settings>` before it branches, the bare-name test
+  checks the whole `enabledPlugins`, setup and README match. The rest went to `## Later`.
+- /security-review not needed: the diff touches no authentication, secrets, network input or user-submitted data;
+  `run-settings.mjs` reads local JSON files only.
