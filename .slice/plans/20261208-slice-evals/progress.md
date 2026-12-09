@@ -218,3 +218,7 @@ The `total_cost_usd` of every `result` line in a `/goal` session is the session 
   final result line, so the head run counted as "not ended on its result line" and was charged its whole budget
   (7.08 $). f5 set back to false. Fix: `endedWithResult` looks at the last conversation message (assistant, user or
   result), not at status lines after it; the real log now charges 0.86 $. Test for a status line after the result.
+- `/code-review medium 9adcc9a..HEAD`: the allow-list (assistant/user/result) treated every unknown line after a
+  result as harmless, the unsafe direction for a cost cap. Now a deny-list: only known trailing status lines
+  (`command_lifecycle`, the only type seen after a final result in all 17 real logs of this session) are skipped,
+  anything else still means the session went on. Test for an `api_retry` line after the result.

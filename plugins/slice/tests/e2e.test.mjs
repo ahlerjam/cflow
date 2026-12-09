@@ -459,3 +459,11 @@ echo '{"type":"command_lifecycle"}'
   assert.equal(r.code, 0, r.out)
   assert.match(r.out, /total cost \$1\.00/)
 })
+
+test('evals f5 any other line after the result still means the session went on', t => {
+  const { r } = harnessWithFakeClaude(t, () => `echo '{"type":"result","subtype":"success","is_error":false,"total_cost_usd":0.5}'
+echo '{"type":"system","subtype":"api_retry"}'
+exit 1
+`)
+  assert.match(r.out, /total cost \$8\.00/)
+})

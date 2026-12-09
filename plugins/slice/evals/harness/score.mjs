@@ -4,6 +4,8 @@ import { readFileSync, existsSync } from 'node:fs'
 import { spawnSync } from 'node:child_process'
 import { basename, join } from 'node:path'
 
+const TRAILING_STATUS = new Set(['command_lifecycle'])
+
 // What the builder's stream-json log says, independent of the built repo.
 function readLog (log) {
   const messages = existsSync(log)
@@ -15,9 +17,9 @@ function readLog (log) {
   return {
     messages,
     costUsd: result?.total_cost_usd ?? 0,
-    // In a /goal session every turn ends with a result line; only a final one holds the session's whole cost. Status
-    // messages may follow it (command_lifecycle, seen in a real run), so look at the last conversation message.
-    endedWithResult: messages.findLast(m => ['assistant', 'user', 'result'].includes(m.type))?.type === 'result',
+    // In a /goal session every turn ends with a result line; only a final one holds the session's whole cost. Known
+    // status lines may follow it (command_lifecycle, seen in a real run); any other line means the session went on.
+    endedWithResult: messages.findLast(m => !TRAILING_STATUS.has(m.type))?.type === 'result',
     // A real model answer names its model; claude's own error messages (unknown model, API errors) say <synthetic>.
     modelCalled: messages.some(m => m.type === 'assistant' && m.message?.model && m.message.model !== '<synthetic>'),
     error: errorOf(result)
