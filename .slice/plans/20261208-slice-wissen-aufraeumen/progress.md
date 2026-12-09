@@ -159,6 +159,12 @@
   inside a summary line is an edge case. The rest is code of plans nachrichten (stop during acceptance or gate, the
   sender rule for "tell plan" from another session, `crossSessionInbound`), stand-sicherheit (auto mode, D2) and
   evals (release concurrency); see Suggestions.
+- /simplify on the final code (821ba2e..HEAD in the plan diff, 4 agents on sonnet, all four results in): reuse
+  none; simplification and altitude named the `sed -n '2,10p'` usage range (kept: the same idiom as live.sh and the
+  other scripts) and the empty-line guard (the smallest form while `kept` reuses the list); altitude named the
+  clean-worktree condition in the skill text (kept: wissen-check decides whether the gardener is needed, the run
+  control whether it may run); efficiency named a repeated `git show` per checked-out branch (a few processes per
+  plan). No code change, so the E2E run on b34e5fc stays the run after the last code change.
 - Screens: none. The plan is type library and no feature is marked ui, so no 360/1280 px screenshots apply.
 - Final E2E after the last code change (1af9d31): `claude plugin validate --strict plugins/slice` passed; `node --test
   plugins/slice/tests/*.test.mjs`: 62 tests, 61 pass, 0 fail, 1 skipped (engines test of plan stand-sicherheit, D1).
