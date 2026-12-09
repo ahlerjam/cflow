@@ -908,7 +908,9 @@ test('evals f4 a broken result file is quoted as node reports it, line breaks fo
   writeFileSync(bad, content)
   let parseError
   try { JSON.parse(content) } catch (e) { parseError = e.message }
-  const r = run('node', [harness('report.mjs'), d])
+  assert.ok(parseError, 'the test content must be broken JSON')
+  // The same node binary as this test, so both produce the same parse message.
+  const r = run(process.execPath, [harness('report.mjs'), d])
   assert.equal(r.code, 1)
   assert.equal(r.out, `report.mjs: ${bad} is not valid JSON (${parseError.replace(/\s*[\r\n]\s*/g, ' ')})\n`)
 })

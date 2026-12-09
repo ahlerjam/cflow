@@ -277,3 +277,8 @@ The `total_cost_usd` of every `result` line in a `/goal` session is the session 
   the folding. New test: it takes node's own JSON.parse message for the same content, folds it, and compares the
   whole output line exactly, so it holds on any Node version (checked: fails when fail() keeps only the first line
   and when it joins lines without a space). Not applied: U+2028/NEL (the harness does not write them).
+- `/code-review medium d5079ed..HEAD`; applied: the exact-message test runs report.mjs with `process.execPath`
+  (same node as the test, so "any Node version" holds) and asserts the content is really broken; `fail()` also
+  folds U+0085, U+2028 and U+2029 (checked: a raw U+2028 no longer reaches the output). Not applied: an
+  independent literal expectation (the mutation checks above show the comparison catches wrong folds), stderr
+  noise from NODE_OPTIONS, merging the two tests that share the broken content.
