@@ -1,1 +1,1 @@
-{"state":"running","builderModel":"opus","dependsOn":["20261208-slice-nachrichten"],"runBranch":"slice/run-20261208-slice-wissen-aufraeumen","sessionId":"c24b2788-2ab4-40b9-87ee-fa27853f31c5","started":"2026-12-09T02:03:29Z"}
+{"state":"done","builderModel":"opus","dependsOn":["20261208-slice-nachrichten"],"runBranch":"slice/run-20261208-slice-wissen-aufraeumen","sessionId":"c24b2788-2ab4-40b9-87ee-fa27853f31c5","started":"2026-12-09T02:03:29Z","finished":"2026-12-09T04:09:37Z"}
