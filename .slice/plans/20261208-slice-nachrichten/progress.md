@@ -18,7 +18,27 @@
 - Found and fixed in `live.sh`: a takeover claim wrote the previous holder's note instead of its own (`describe`
   overwrote the `note` variable of `claim`).
 
+## Finish
+- Review range: `34f9129..HEAD`, this run's own commits. The base commit of `slice: plan 20261208-slice-nachrichten`
+  (7a1df71) lies before the evals plan, whose 70 commits were merged and reviewed in that plan's run.
+- /simplify (4 agents): applied the reuse of `cloudFixture`/`run`, one git call in `describe`, `put` in one line, the
+  halt recipe only in step 6, a stop mark written before the kill (it removed a race between kill and the stop
+  commit), a single STOP path in the cloud, the f4 test over its whole section. Skipped: readiness polling and
+  parallel live-session tests (more flakiness than gain), naming the local run control by a fixed name (an
+  interactive session cannot set its own), a general profile check in `setup` (outside this plan).
+- /code-review medium: applied the stop commit counting only from the current builder call, removing a leftover stop
+  mark on restart, both stop signs in "check my plans", a warning when the run control itself refuses messages,
+  skipping `msg`/`stop` commits of older versions in `live.sh` (a cloud run pinned to an older release can still hold
+  a ref; new test), the cloud start wording and the delays in the README. Not fixable here: a builder under `/goal`
+  may go on after `STOP:`; the 60 s kill (local) and the run control (cloud) end it; documented.
+- Security (subagent, since `/security-review` asks before it runs and cannot under `dontAsk`): applied no secrets or
+  outside files in run-control answers, the launcher forwards only messages from another machine, the builder acts
+  only on `SLICE_ORCH` or the person, free text goes to the cloud through a file instead of the command line, and the
+  stop reason is written with the Write tool or stripped of quotes. Not applied: a hard stop through the live ref for
+  cloud runs, since the spec removes the stop commits; a `SendMessage` deny cannot be scoped to one recipient.
+
 ## Suggestions
+- A hard emergency stop for cloud runs that does not depend on the launcher forwarding a message.
 - Repos set up before this version keep `crossSessionInbound: refuse` in `.claude/slice-run.json`; the readiness gate
   now names `setup` for them. An automatic migration could be a later change.
 
