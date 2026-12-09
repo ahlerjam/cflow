@@ -730,7 +730,8 @@ test('wissen f3 the gardener tidies the memory only when the check asks for it',
   for (const re of [/scripts\/wissen-check\.sh" <agent>\/\.slice\/wissen`\. Exit 0: skip it\./, /Exit 2: its lines are the reasons/,
     /claude -p '<GARDEN>' --model sonnet --max-turns 30/, /fix wrong notes, merge duplicates/, /Never delete a file/,
     /moved to <file>/, /CONFLICT: <file> <file>: <what>/, /never a features\.json/, /Commit as slice: wissen\./,
-    /--no-renames --name-status <pre> HEAD/, /revert --no-edit <pre>\.\.HEAD/]) {
+    /--no-renames --name-status <pre> HEAD/, /status\s+--porcelain/, /merge-base --is-ancestor <pre> HEAD/,
+    /reset -q --hard <pre>/, /diff --stat <pre> HEAD/]) {
     assert.match(g, re)
   }
   assert.doesNotMatch(g.match(/`You are the slice gardener[^`]*`/)[0], /'/, 'the prompt goes in single quotes')

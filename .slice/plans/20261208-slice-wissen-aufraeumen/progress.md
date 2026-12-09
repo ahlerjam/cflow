@@ -57,6 +57,18 @@
   after another; step 8 removes the same worktree with `--force` anyway); builders may delete a wrong note while the
   gardener and maintenance plans never delete (both are the spec's decisions); halted plans' logs older than 14 days
   go too (the spec names 14 days for all logs).
+- Security review: the diff touches content builders write (notes, file names fed into the gardener's shell line)
+  and deletions on origin, so it needed one. `/security-review` would review the whole branch against main (90
+  commits of other plans); a subagent (opus) reviewed `git diff e533296..HEAD` instead. 3 Medium findings, all on the
+  gardener, fixed: its check now also requires a clean `git status`, HEAD on the agent branch and `<pre>` still an
+  ancestor, and undoes everything with `checkout -qf <agentBranch>`, `reset --hard <pre>`, `clean -fd` instead of a
+  revert (a staged file outside `.slice/wissen/` would have ridden into the next `slice: state` commit; a branch reset
+  made the revert range empty); its commits are named to the person at start and fall inside the acceptance's and the
+  report's `.slice/wissen/` diff (`<fork>` is `<pre>` when the gardener committed). The undo sequence was checked by
+  hand in a scratch repo (staged `Makefile`, branch reset, untracked file: all gone, HEAD back at `<pre>`). Checked
+  without findings: cleanup's worktree, branch, live-ref and log deletion (fixed prefixes, `--force-with-lease`,
+  `find -maxdepth 1 -type f`), wissen-check (read-only, prints file names only), `'\''` quoting in `<GARDEN>`.
+  Below the bar, not changed: a log file name with a newline in `<out>`; repos with the same directory name share a cache.
 
 ## Needs decision
 
