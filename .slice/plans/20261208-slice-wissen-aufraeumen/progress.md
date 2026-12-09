@@ -114,3 +114,39 @@
   there; a step `node --test plugins/slice/tests/*.test.mjs` would catch script regressions before a release.
 
 ## Fragen
+
+## Spec check output (on 5fb0fc2, after the last code change)
+```
+memory: INDEX.md max 100 lines, topic files                      OK
+builders read INDEX.md at start                                  OK
+builders write lessons while they work                           OK
+purpose, not format (format is builder's choice)                 OK
+light conventions: summary, date, origin                         OK
+update not duplicate, delete wrong, nothing code shows           OK
+evidence for progress and memory claims                          OK
+human findings -> Needs decision for CLAUDE.md/docs              OK
+poisoning: acceptance sees the .slice/wissen diff                OK
+poisoning: merge report shows the .slice/wissen diff             OK
+check script: exit 0 fine / exit 2 with reasons                  OK
+gardener only on exit 2, before every plan                       OK
+gardener: transcript, fix, merge, never delete, stub             OK
+gardener: CONFLICT lines, commits slice: wissen                  OK
+gardener never touches another plan's plan files                 OK
+cleanup.sh <repo> runs before every plan                         OK
+cleanup: --dry-run only lists                                    OK
+cleanup: merged run branches older than 7 days                   OK
+cleanup: ended live refs                                         OK
+cleanup: logs older than 14 days                                 OK
+cleanup: never checkout/default/agent/unmerged/running           OK
+Pflege starten routed to the run skill                           OK
+maintenance plan: dup code, rule drift, stale docs               OK
+maintenance plan: small commits, normal gate                     OK
+maintenance plan: never scheduled                                OK
+maintenance plan: no deletes, no other plan's files              OK
+setup offers REVIEW.md: Important, 5 Nits, skip                  OK
+setup writes REVIEW.md only after consent                        OK
+REVIEW.md template (< 40 lines)                                  24 lines
+fixture tests for both scripts (test names)                      4
+Claude Code auto memory used anywhere (should be 0)              0
+```
+28 OK, 0 MISSING. /security-review ran as the slash command (Skill tool); its own instructions run the search in a sub-task and drop findings below confidence 8.
