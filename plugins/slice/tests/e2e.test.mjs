@@ -15,7 +15,7 @@ const gitEnv = {
 
 function run (cmd, args, opts = {}) {
   const r = spawnSync(cmd, args, { encoding: 'utf8', env: gitEnv, ...opts })
-  return { code: r.status, out: r.stdout + r.stderr, stdout: r.stdout }
+  return { code: r.status, out: r.stdout + r.stderr, stdout: r.stdout, error: r.error }
 }
 
 function git (dir, ...args) {
@@ -44,7 +44,7 @@ test('f1 plugin declares supported Claude Code versions', () => {
   assert.ok(min, range)
   const version = run('claude', ['--version'])
   const have = version.stdout?.match(/\d+\.\d+\.\d+/)?.[0]
-  assert.ok(have, `claude --version: ${version.out}`)
+  assert.ok(have, `claude --version: ${version.error?.message ?? version.out}`)
   const n = v => v.split('.').map(Number)
   const [a, b] = [n(have), n(min)]
   assert.ok((a[0] - b[0] || a[1] - b[1] || a[2] - b[2]) >= 0, `${have} satisfies ${range}`)

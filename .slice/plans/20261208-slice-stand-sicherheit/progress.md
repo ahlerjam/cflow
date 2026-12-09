@@ -31,3 +31,13 @@
 - f1 (`/code-review` nit): the f1 test fails on a machine with Claude Code below the declared minimum, because step 2 of
   f1 asks that `claude --version` satisfies the range. A contributor on an older version could skip that one assertion
   if this gets in the way. The version compare also ignores prerelease suffixes.
+- f1 (second `/code-review`, nits): the README's 2.1.336+ (background commands) and 2.1.337+ (auto-mode `FAILED`
+  line) come from the spec's release-note decisions, not from a run on those versions; the current docs do not list
+  `BASH_DEFAULT_BACKGROUND_TIMEOUT_MS`. Could be marked "per release notes, untested". The version compare in the f1
+  test treats a prerelease of the minimum as satisfying it.
+
+## Evidence
+- 2026-12-09, Claude Code 2.1.332: `node --test --test-name-pattern='ausstattung f4' plugins/slice/tests/e2e.test.mjs`
+  passed (not skipped) with frontend-design and superpowers installed; it backs the README line "the builder plugin
+  list of 0.14.0 with 2.1.311 and 2.1.332". In the later full runs superpowers was no longer installed (removed outside
+  this run), so that test skipped itself there.
