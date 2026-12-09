@@ -83,7 +83,7 @@ run_orch() {
   else
     SLICE_PLUGIN_DIR="$PLUGIN" claude -p --plugin-dir "$PLUGIN" "start plan $id" --model sonnet --name "slice-run-$id" \
       --settings '{"crossSessionInbound":"accept"}' --permission-mode dontAsk \
-      --allowedTools 'Bash,Read,Edit,Write,Glob,Grep,Skill,ToolSearch,SendMessage,ListAgents' \
+      --allowedTools 'Bash,Read,Edit,Write,Glob,Grep,Skill,ToolSearch,SendMessage,ListAgents,PushNotification' \
       --output-format stream-json --verbose >> "$LOG" 2>&1
   fi
 }

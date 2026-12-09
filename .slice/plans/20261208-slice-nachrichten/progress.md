@@ -37,6 +37,13 @@
   stop reason is written with the Write tool or stripped of quotes. Not applied: a hard stop through the live ref for
   cloud runs, since the spec removes the stop commits; a `SendMessage` deny cannot be scoped to one recipient.
 
+## Recipe changes
+- f2 and f3 start real `claude -p` sessions. Inside the sandboxed acceptance, a session started with
+  `--settings plugins/slice/profiles/run.json` hangs on its first Bash call (nested sandbox). Run those steps with
+  `node --test --test-name-pattern='messages f[23]' plugins/slice/tests/e2e.test.mjs`, which derives the run profile
+  with the sandbox off, or by hand with `jq '.sandbox={"enabled":false}' plugins/slice/profiles/run.json > /tmp/run-nosb.json`
+  and `--settings /tmp/run-nosb.json` (README, Messages, questions and stop).
+
 ## Suggestions
 - A hard emergency stop for cloud runs that does not depend on the launcher forwarding a message.
 - Repos set up before this version keep `crossSessionInbound: refuse` in `.claude/slice-run.json`; the readiness gate

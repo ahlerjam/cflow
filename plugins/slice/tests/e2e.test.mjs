@@ -514,10 +514,26 @@ test('messages f1 builders accept messages and carry the plan id as their name',
   const cmd = runSkill().split('\n').find(l => l.includes("claude --name <id> -p '<GOAL>'"))
   assert.ok(cmd, 'builder command with --name <id>')
   assert.match(cmd, /SLICE_ORCH=<orch>/)
+  assert.match(runSkill(), /`claude --name <id> -p --resume <uuid> '<GOAL>'`/)
   assert.match(readFileSync(script('cloud-run.sh'), 'utf8'), /--name "slice-run-\$id"/)
 })
 
-test('messages f2 run control reaches a running builder by name', { timeout: 300000 }, async t => {
+test('messages f1 the cloud run control gets its name and may send and receive messages', t => {
+  const fixture = cloudFixture(t)
+  const bin = tmp(t)
+  const args = join(bin, 'args')
+  writeFileSync(join(bin, 'claude'), `#!/bin/sh\nprintf '%s\\n' "$@" >> '${args}'\n`, { mode: 0o755 })
+  const env = { ...gitEnv, PATH: `${bin}:${process.env.PATH}`, SLICE_RETRY_S: '0', SLICE_WAIT_POLL_S: '1' }
+  run('sh', [script('cloud-run.sh'), 'start', fixture.id, 'agent'], { cwd: fixture.clone, env })
+  run('sh', [script('cloud-run.sh'), 'wait', fixture.id, 'agent', '60'], { cwd: fixture.clone, env })
+  const a = readOr(args).split('\n')
+  assert.equal(a[a.indexOf('--name') + 1], `slice-run-${fixture.id}`)
+  assert.equal(a[a.indexOf('--settings') + 1], '{"crossSessionInbound":"accept"}')
+  const tools = a[a.indexOf('--allowedTools') + 1].split(',')
+  for (const tool of ['SendMessage', 'ListAgents', 'PushNotification']) assert.ok(tools.includes(tool), tool)
+})
+
+test('messages f2 run control reaches a running builder by name',{ timeout: 300000 }, async t => {
   const dir = repo(tmp(t))
   const builder = session(t, dir, 'builder', [
     'Run sleep 10 six times, one at a time. When a message from another session arrives, write its text to got.txt.',

@@ -235,7 +235,8 @@ of the agent branch, by `<live> end <agent> <id> <owner> <state>`.
    cd <run> && SLICE_RUN=1 SLICE_PLAN=<id> SLICE_ORCH=<orch><advisor-off> claude --name <id> -p '<GOAL>' --output-format stream-json --verbose --model <model><fallback><advisor> --effort <E> --session-id <uuid> --max-turns <maxTurns> --permission-mode dontAsk --permission-prompts none --settings <settings> --plugin-dir "${SLICE_PLUGIN_DIR:-${CLAUDE_PLUGIN_ROOT}}"<mcp> > <out>/<id>-worker.jsonl 2> <out>/<id>-worker.err
    ```
 
-   `<uuid>` is the session id from step 3. `--name <id>` lets the run control and the person's "tell plan" reach the
+   `<uuid>` is the session id from step 3. Note `<call-start>` (`date +%s`) right before this start and before every
+   resume; step 6 compares a stop commit with it. `--name <id>` lets the run control and the person's "tell plan" reach the
    builder by the plan id, and `SLICE_ORCH` tells it whom to ask; only the builder carries that name, never the
    acceptance. `--plugin-dir` always loads the plugin from the directory this session
    runs from (or `SLICE_PLUGIN_DIR`, the cloud checkout); a same-named installed copy is replaced silently, never
@@ -284,7 +285,7 @@ of the agent branch, by `<live> end <agent> <id> <owner> <state>`.
      one background task next to it), and `<live> beat <agent> <id> <owner>` runs before every `testCommand` run and
      every push try of steps 7 and 8. `lost`, or a beat that exits 5, is handled as above.
 6. Stopped: when the builder exited and either `git -C <run> log -1 --format='%ct %s'` is `slice: stopped <reason>`
-   with a commit time after this builder call started (it ended on a `STOP:` message) or the stop mark `<out>/<id>-stop` exists (a stopper ended it; the reason is its content),
+   with a commit time (`%ct`) not before `<call-start>` (it ended on a `STOP:` message) or the stop mark `<out>/<id>-stop` exists (a stopper ended it; the reason is its content),
    remove the mark, set `state.json` to `halted` with the reason "stopped: <reason>", send the halt notification
    (step 8), keep the run worktree, in the cloud push the run branch, push the agent branch,
    `<live> end <agent> <id> <owner> halted`, and stop there: no acceptance, no gate, no merge, no resume.
@@ -308,7 +309,7 @@ of the agent branch, by `<live> end <agent> <id> <owner> <state>`.
    has no `result` line because the process was killed (timeout, crash):
    - Two resumes in a row added no newly passing feature: halt.
    - `budgetUsd` set and spend >= `budgetUsd`, or less than 1 $ of it left: halt.
-   - Otherwise resume with the same command (including `--plugin-dir`, the load check and the `.jsonl` output), but `claude -p --resume <uuid> '<GOAL>'` instead of `--session-id`
+   - Otherwise resume with the same command (including `--name <id>`, `SLICE_ORCH`, `--plugin-dir`, the load check and the `.jsonl` output), but `claude --name <id> -p --resume <uuid> '<GOAL>'` instead of `--session-id`
      (setting the goal again also restores it if an error cleared it). With `budgetUsd` set, `--max-budget-usd` =
      0.7 x (`budgetUsd` - spend), rounded to cents; the cap is checked between turns, so a call overshoots it by its
      last turn, and the 30 % is headroom. Wait as in step 5.
