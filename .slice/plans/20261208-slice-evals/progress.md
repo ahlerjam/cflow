@@ -299,3 +299,7 @@ The `total_cost_usd` of every `result` line in a `/goal` session is the session 
   (shared module, mirror check, NEL/U+2029 cases, string-built regexes, leading break) are cleanup or coverage and
   stay as they are. Full E2E after 33492c1: 70 pass, 0 fail, 1 skipped. report.mjs unchanged since c92c95e, which
   `/security-review` (d5079ed..HEAD) covered: no findings.
+- `/simplify` on 255b18b..33492c1 (test file only): reuse, efficiency and simplification found only the separator
+  set shared with `fail()` (cannot be imported, report.mjs runs on import) and suggested going back to two inline
+  literals (the previous round asked for one list; kept). The altitude agent did not report back and was stopped;
+  judged directly: one list, two regexes (fold and count) is the right depth. No change.
