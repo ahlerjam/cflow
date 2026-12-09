@@ -578,6 +578,11 @@ Merge what you want to keep from the agent branch first. Then, with no run activ
 
 ## Changelog
 
+### 0.14.1
+
+- `secrets-check.sh` meldet einen Live-Schlüssel auch in der letzten Zeile ohne abschließenden Zeilenumbruch.
+- Das Plugin nennt die unterstützten Claude-Code-Versionen (`engines`), getestet mit 2.1.332.
+
 ### 0.14.0
 
 0.14.0 brings everything in epic #22: messages, memory, cleanup, equipment, compatibility and evals; the parts not tested yet are listed at the end.
