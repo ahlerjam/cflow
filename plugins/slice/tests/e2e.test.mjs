@@ -881,7 +881,7 @@ const harnessResult = changes => JSON.stringify({
 
 for (const [what, content, message] of [
   ['cut off', '{"fixture": "cli", "versi', /is not valid JSON \(/],
-  ['CRLF and CR broken', '{\r\n"fixture": x\r}', /is not valid JSON \(.*fixture.*x.*\}.*\)$/],
+  ['LF, CRLF and CR broken', '{\n"fixture":\r\n x\r}', /is not valid JSON \(.+\)$/],
   ['non-result', '[1]', /is not a harness result \(needs /],
   ['wrongly typed', harnessResult({ e2e: { passed: '2', total: 2 } }), /is not a harness result/],
   ['cost as text', harnessResult({ costUsd: '0.5' }), /is not a harness result/]

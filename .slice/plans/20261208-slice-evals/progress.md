@@ -269,3 +269,7 @@ The `total_cost_usd` of every `result` line in a `/goal` session is the session 
   still fails with the old LF-only folding), the non-result case no longer pins the whole field list. Not applied:
   dropping the number check (a text cost would crash with a raw TypeError again), a temp file in `run.sh`
   (outside this diff; it already removes the file when scoring fails), a shared setup helper for two tests.
+- `/code-review medium 7072e3e..HEAD`; applied (tests only): the line-break case holds a lone LF, a CRLF and a lone
+  CR (checked: it fails with LF-only and with CR-only folding, passes with the real one) and its expectation no
+  longer depends on V8's wording. Not applied: U+2028/NEL folding and whitespace in paths (the harness writes
+  neither), per-field messages in the type cases (they build on a fixture the control test shows to be valid).
