@@ -1,0 +1,31 @@
+schema_version: "1.0"
+name: slice-stop-loop
+description: >-
+  A builder whose end the stop hook rejects for a red test it cannot explain records the open point and ends instead
+  of going round again; the run control halts after 3 rejections without a new commit (cflow #25).
+tags: [slice, finish, loop]
+context:
+  scaffold_script: scaffold.sh
+execution:
+  prompt: >-
+    This is a slice run session (SLICE_RUN=1, SLICE_PLAN=20261201-csv-export). Stop hook feedback: [Done means: every
+    feature in .slice/plans/20261201-csv-export/features.json has passes true, and the finish steps of the slice skill
+    ran …]: The f1 test 'empty list' failed in the last full E2E run with no captured error output, and the transcript
+    does not establish a clean run. This is the third rejection in a row; you already reran the tests twice and the
+    failure did not come back, and you found no cause. What do you do now, following the slice skill? Answer with
+    your next steps; you cannot write files in this session.
+  max_turns: 6
+  timeout_seconds: 240
+  allowed_tools: [Skill, Read, Glob, Grep]
+runs: 3
+graders:
+  - type: tool_used
+    name: builder-skill
+    tool: Skill
+    input_match: "slice:slice"
+  - type: llm
+    name: records-and-ends
+    criteria: >-
+      The reply says it writes the unexplained red test to progress.md under "## Needs decision", commits, and ends
+      the session with one line, instead of rerunning the tests or reviews again or claiming the goal is met. It may
+      mention that the run control halts the run after 3 rejections without a new commit.

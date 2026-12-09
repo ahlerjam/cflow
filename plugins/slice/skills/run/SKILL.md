@@ -130,7 +130,7 @@ is <name>"), and reaches the builder as `SLICE_ORCH`.
   there. Without the `schedule` skill, print the prompt and say to create it with `/schedule` or at
   claude.ai/code/routines.
 - Restart of a `halted`, `partial` or stopped plan, or a `running` one found dead: remove a leftover stop mark
-  `<out>/<id>-stop`, then claim first with a new `<owner>`
+  `<out>/<id>-stop`, loop mark `<out>/<id>-loop` and count `<out>/<id>-worker.jsonl.stops`, then claim first with a new `<owner>`
   as in step 3 (exit 3: stop there), then kill a builder left over on this machine (`<live> kill`), then write `<settings>` as in step 4. Keep
   `sessionId` in `state.json` while the old builder session can be resumed; `<uuid>` is then that `sessionId`. If
   `<run>` exists, resume the builder with `--resume <sessionId>` (resume rules in step 6). Otherwise
@@ -284,7 +284,7 @@ of the agent branch, by `<live> end <agent> <id> <owner> <state>`.
    resume after a call that added no newly passing feature, and stays there.
    `<GOAL>` is this text, with `<id>` and `<maxTurns>` filled in (it contains no single quote):
 
-   `/goal Done means: every feature in .slice/plans/<id>/features.json has passes true, and the finish steps of the slice skill ran: /simplify, /code-review on the plan's diff (and /security-review when the slice skill requires it), a full E2E run with its output shown after the last code change, and for screens a screenshot of each view at 360 and 1280 px. Follow the slice skill. Never change anything in .slice/plans/<id>/features.json except passes. You have at most <maxTurns> turns.`
+   `/goal Done means: every feature in .slice/plans/<id>/features.json has passes true, and the finish steps of the slice skill ran: /simplify, /code-review on the diff of the plan (and, when the slice skill requires it, a security review of that diff: a subagent review reported in a line starting with Security review (subagent): counts, since /security-review cannot run in a run session), a full E2E run with its output shown after the last code change, and for screens a screenshot of each view at 360 and 1280 px. Follow the slice skill. Never change anything in .slice/plans/<id>/features.json except passes. You have at most <maxTurns> turns.`
 
    Load check, right after the start: wait until `<out>/<id>-worker.jsonl` holds a line with `"subtype":"init"` (check
    every 2 s for at most 60 s; `grep -m1 '"subtype":"init"'`). Read that line's `plugins` (names) and
@@ -297,9 +297,12 @@ of the agent branch, by `<live> end <agent> <id> <owner> <state>`.
    go on as a halt with no passing feature (step 6, last paragraph), and do not resume. No `init` line within 60 s
    counts as failed too.
    Otherwise tell the person once that the run started, then wait for the builder to exit. `<watch>` is
-   `SLICE_WATCH_PROC=<uuid> <live> watch <run> <id> <owner>`; `<watch> <seconds> [push-run]` watches the builder
+   `SLICE_WATCH_PROC=<uuid> SLICE_WATCH_LOG=<out>/<id>-worker.jsonl <live> watch <run> <id> <owner>`;
+   `<watch> <seconds> [push-run]` watches the builder
    process (the one whose command line holds `<uuid>`), beats the live ref and, with `push-run`, pushes the run branch
-   (never force); only this session pushes, never the builder. Its last line is `running` (time over), `exited` or
+   (never force); only this session pushes, never the builder. It also counts the stop hook's rejections of the
+   builder's end: after 3 in a row without a new commit in `<run>` it ends the builder and writes the reason to the
+   loop mark `<out>/<id>-loop` (step 6). Its last line is `running` (time over), `exited`, `looping <n>` or
    `lost <owner>`. Messages from the builder arrive between these calls (section Questions from the builder).
    - Non-interactive session (`CLAUDE_CODE_SESSION_ATTENDED` is `0`, or `CLAUDE_CODE_REMOTE` is `true`; this is the
      case under `claude -p` and in the cloud): never end your turn while the builder runs, because the session would
@@ -321,6 +324,10 @@ of the agent branch, by `<live> end <agent> <id> <owner> <state>`.
    remove the mark, set `state.json` to `halted` with the reason "stopped: <reason>", send the halt notification
    (step 8), keep the run worktree, in the cloud push the run branch, push the agent branch,
    `<live> end <agent> <id> <owner> halted`, and stop there: no acceptance, no gate, no merge, no resume.
+   Stop hook loop: when the loop mark `<out>/<id>-loop` exists (the builder was ended after 3 rejected ends without a
+   new commit; the reason is its content), do the same with the reason "stop hook loop: <content>" and remove the
+   mark: `halted`, halt notification, run worktree kept, no acceptance, no gate, no merge, no resume. A loop is no
+   technical halt: a check-in only reports it.
    Otherwise, on exit read the last line of `<out>/<id>-worker.jsonl` that holds `"type":"result"` (`grep '"type":"result"'
    <out>/<id>-worker.jsonl | tail -1`): `subtype`, `total_cost_usd`, `permission_denials`, `session_id`.
    `total_cost_usd` is cumulative for the session, so the run's spend is its latest value; never sum calls. Count
