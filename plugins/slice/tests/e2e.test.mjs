@@ -38,9 +38,7 @@ function repo (dir) {
   return dir
 }
 
-test('f1 plugin declares supported Claude Code versions', {
-  skip: 'engines needs Claude Code >= 2.1.323; the build machine has 2.1.311 (see progress.md, Needs decision)'
-}, () => {
+test('f1 plugin declares supported Claude Code versions', () => {
   const range = run('jq', ['-r', '.engines["claude-code"]', join(root, '.claude-plugin/plugin.json')]).stdout.trim()
   const min = range.match(/^>=(\d+\.\d+\.\d+)$/)?.[1]
   assert.ok(min, range)
