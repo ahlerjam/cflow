@@ -48,7 +48,7 @@
         "Run `node --test plugins/slice/tests/*.test.mjs`",
         "Sees a test that checks this rule is present in the finish section of skills/slice/SKILL.md pass"
       ],
-      "passes": false
+      "passes": true
     },
     {
       "id": "f5",
