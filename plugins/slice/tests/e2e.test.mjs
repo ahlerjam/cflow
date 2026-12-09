@@ -682,3 +682,41 @@ test('wissen f1 builders read and write a shared memory', () => {
   assert.match(r, /'\/verify .*show `git diff <base> -- \.slice\/wissen\/`/)
   assert.match(r, /Shared memory: the diff of `\.slice\/wissen\/` in this run/)
 })
+
+const lines = n => Array.from({ length: n }, (_, i) => `line ${i + 1}`).join('\n') + '\n'
+const note = (summary, extra = '') => `${summary}\n${extra}\nDate: 2026-12-08\nOrigin: plan 20261208-x, commit abc1234\n`
+const wissenCheck = dir => run('sh', [script('wissen-check.sh'), dir])
+
+test('wissen f2 the memory check says when the gardener is needed', t => {
+  const d = tmp(t)
+  const w = join(d, 'wissen')
+  run('mkdir', ['-p', w])
+  writeFileSync(join(w, 'INDEX.md'), lines(40))
+  writeFileSync(join(w, 'start.md'), note('Start the app with make run'))
+  writeFileSync(join(w, 'tests.md'), note('Tests need LC_ALL=C'))
+  let r = wissenCheck(w)
+  assert.equal(r.code, 0, r.out)
+  assert.equal(r.out, '')
+
+  writeFileSync(join(w, 'INDEX.md'), lines(120))
+  writeFileSync(join(w, 'port.md'), 'The dev server uses port 5173\nOrigin: plan 20261208-x\n')
+  r = wissenCheck(w)
+  assert.equal(r.code, 2)
+  assert.deepEqual(r.out.trim().split('\n'), ['INDEX.md: 120 lines (max 100)', 'port.md: no date'])
+
+  r = wissenCheck(join(d, 'missing'))
+  assert.equal(r.code, 0)
+  assert.equal(r.out.trim(), 'no memory yet')
+})
+
+test('wissen f2 notes without origin or with the same summary need the gardener, moved stubs do not', t => {
+  const w = tmp(t)
+  writeFileSync(join(w, 'a.md'), note('Run the E2E file with node --test'))
+  run('mkdir', ['-p', join(w, 'topics')])
+  writeFileSync(join(w, 'topics/b.md'), note('Run the E2E file with node --test', 'a second take'))
+  writeFileSync(join(w, 'old.md'), 'moved to a.md\n')
+  writeFileSync(join(w, 'c.md'), 'Builds need make\nchecked 2026-12-08\n')
+  const r = wissenCheck(w)
+  assert.equal(r.code, 2)
+  assert.deepEqual(r.out.trim().split('\n'), ['c.md: no origin', 'a.md and topics/b.md: same summary line'])
+})

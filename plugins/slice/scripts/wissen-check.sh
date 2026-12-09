@@ -1,0 +1,37 @@
+#!/bin/sh
+# Does the shared memory (.slice/wissen/) need the gardener? usage: wissen-check.sh <dir>
+# Exit 0: fine (or no memory yet). Exit 2: needs the gardener; one reason per line:
+# INDEX.md over 100 lines, a note without a date or an origin, two notes with the same summary (first) line.
+# A one-line "moved to <file>" stub is no note.
+
+if [ $# -ne 1 ]; then
+  sed -n '2,5p' "$0" >&2
+  exit 1
+fi
+dir=$1
+if [ ! -d "$dir" ]; then
+  echo 'no memory yet'
+  exit 0
+fi
+
+summaries=$(mktemp) || exit 1
+trap 'rm -f "$summaries"' EXIT
+
+reasons=$(
+  if [ -f "$dir/INDEX.md" ]; then
+    n=$(wc -l < "$dir/INDEX.md" | tr -d ' ')
+    [ "$n" -gt 100 ] && echo "INDEX.md: $n lines (max 100)"
+  fi
+  find "$dir" -type f -name '*.md' ! -path "$dir/INDEX.md" | sort | while IFS= read -r f; do
+    name=${f#"$dir"/}
+    [ "$(grep -c . "$f")" -le 1 ] && grep -qi '^moved to ' "$f" && continue
+    grep -qE '[0-9]{4}-[0-9]{2}-[0-9]{2}|[0-9]{1,2}\.[0-9]{1,2}\.[0-9]{4}' "$f" || echo "$name: no date"
+    grep -qiE 'origin|herkunft' "$f" || echo "$name: no origin"
+    printf '%s\t%s\n' "$(sed -n '/./{p;q;}' "$f")" "$name" >> "$summaries"
+  done
+  sort "$summaries" | awk -F '\t' '$1 == prev { print prevname " and " $2 ": same summary line" } { prev = $1; prevname = $2 }'
+)
+
+[ -z "$reasons" ] && exit 0
+printf '%s\n' "$reasons"
+exit 2
