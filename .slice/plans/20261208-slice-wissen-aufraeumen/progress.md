@@ -69,6 +69,18 @@
   without findings: cleanup's worktree, branch, live-ref and log deletion (fixed prefixes, `--force-with-lease`,
   `find -maxdepth 1 -type f`), wissen-check (read-only, prints file names only), `'\''` quoting in `<GARDEN>`.
   Below the bar, not changed: a log file name with a newline in `<out>`; repos with the same directory name share a cache.
+- Rerun on the plan's diff as the skill names it, `9b21501..HEAD` (base = parent of `slice: plan
+  20261208-slice-wissen-aufraeumen`; it also holds the merged work of plans evals, stand-sicherheit and nachrichten).
+  /simplify (4 agents on sonnet). Fixed: `describe` in `live.sh` sets `S_AGE` as a named output and reads the log
+  once (no second `git log` for the claim note), `live.sh ended` reads its days into `days`; `claim` has one
+  retry-or-offline path instead of two copies; `cloud-run.sh` counts log lines without `cat` (redirect order so a
+  missing log prints no error); the tests call `live.sh` for any plan id through `liveOf(id)`. Skipped: one shared
+  `state.json` reader for `cleanup.sh` and `cloud-run.sh` (two lines each, different refs); a second fetch in `drop`
+  (it is the check that the ref is still ended); parallel harness runs, parallel score checks and parallel real
+  sessions in the tests (would change budgets and timing of finished plans); the `msg`/`stop` skip in `describe`
+  (kept on purpose for runs of older versions, plan nachrichten); one `ps` snapshot in `builder_pids`; reading
+  `<GOAL>` from SKILL.md in the harness; passing `profiles/cloud.json` to the cloud supervisor (unverified there); a
+  structured retry classification in `cloud-run.sh`; splitting `score.mjs`.
 - Screens: none. The plan is type library and no feature is marked ui, so no 360/1280 px screenshots apply.
 - Final E2E after the last code change (1af9d31): `claude plugin validate --strict plugins/slice` passed; `node --test
   plugins/slice/tests/*.test.mjs`: 62 tests, 61 pass, 0 fail, 1 skipped (engines test of plan stand-sicherheit, D1).

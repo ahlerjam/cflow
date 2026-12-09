@@ -106,7 +106,7 @@ supervise() {
   attempt=1
   while [ $attempt -le 3 ]; do
     before=$(live_line)
-    seen=$(cat "$LOG" 2>/dev/null | wc -l)
+    seen=$(wc -l 2>/dev/null < "$LOG" || echo 0)
     run_orch
     st=$(plan_state)
     case $st in

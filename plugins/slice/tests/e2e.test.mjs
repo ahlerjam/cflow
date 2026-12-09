@@ -604,7 +604,8 @@ test('messages f5 the git mailbox is gone', () => {
   assert.doesNotMatch(r.out, /\bmsg\b|\btell\b|live\.sh stop|inbox/)
 })
 
-const live = (dir, env, cmd, ...args) => run('sh', [script('live.sh'), cmd, dir, 'p1', ...args], { env: { ...gitEnv, ...env } })
+const liveOf = id => (dir, env, cmd, ...args) => run('sh', [script('live.sh'), cmd, dir, id, ...args], { env: { ...gitEnv, ...env } })
+const live = liveOf('p1')
 
 test('messages f5 live.sh claims, beats and refuses a second owner', t => {
   const dir = cloudFixture(t).clone
@@ -808,12 +809,12 @@ test('wissen f4 cleanup deletes live refs on origin that ended over 7 days ago',
   const env = { ...gitEnv, XDG_CACHE_HOME: tmp(t) }
   const end = (id, days) => {
     const e = { GIT_COMMITTER_DATE: daysAgo(days) }
-    run('sh', [script('live.sh'), 'claim', dir, id, 'o1', 'local'], { env: { ...gitEnv, ...e } })
-    assert.equal(run('sh', [script('live.sh'), 'end', dir, id, 'o1', 'done'], { env: { ...gitEnv, ...e } }).out.trim(), 'ended')
+    liveOf(id)(dir, e, 'claim', 'o1', 'local')
+    assert.equal(liveOf(id)(dir, e, 'end', 'o1', 'done').out.trim(), 'ended')
   }
   end('p-ended-old', 10)
   end('p-ended-new', 1)
-  run('sh', [script('live.sh'), 'claim', dir, 'p-live', 'o1', 'local'], { env: { ...gitEnv, GIT_COMMITTER_DATE: daysAgo(10) } })
+  liveOf('p-live')(dir, { GIT_COMMITTER_DATE: daysAgo(10) }, 'claim', 'o1', 'local')
   assert.deepEqual(run('sh', [script('cleanup.sh'), '--dry-run', dir], { env }).out.trim().split('\n'), ['would remove lock slice/live-p-ended-old'])
   assert.deepEqual(run('sh', [script('cleanup.sh'), dir], { env }).out.trim().split('\n'), ['removed lock slice/live-p-ended-old'])
   const left = git(dir, 'ls-remote', 'origin', 'refs/heads/slice/live-*').split('\n').map(l => l.split('refs/heads/')[1]).sort()

@@ -56,25 +56,26 @@ read_tip() {
 }
 
 # Judges TIP by its latest claim, beat or end commit; the msg and stop commits of older slice versions, whose runs
-# may still hold a ref, are skipped. Sets S_KIND, S_OWNER, S_REST, S_LINE.
+# may still hold a ref, are skipped. Sets S_KIND, S_OWNER, S_REST, S_LINE and S_AGE (seconds).
 describe() {
-  S_KIND=none S_OWNER= S_REST= S_LINE=none
+  S_KIND=none S_OWNER= S_REST= S_LINE=none S_AGE=
   [ -n "$TIP" ] || return 0
-  line=$(g log --format='%ct %s' "$TIP" | grep -m1 -E '^[0-9]+ (claim|beat|end)( |$)')
+  log=$(g log --format='%ct %s' "$TIP")
+  line=$(printf '%s\n' "$log" | grep -m1 -E '^[0-9]+ (claim|beat|end)( |$)')
   [ -n "$line" ] || return 0
   ct=${line%% *} subj=${line#* }
-  age=$(( $(date +%s) - ct ))
+  S_AGE=$(( $(date +%s) - ct ))
   kind=${subj%% *}
   case $subj in *' '*) S_REST=${subj#* } ;; esac
   case $kind in
     claim|beat)
       if [ "$kind" = claim ]; then S_OWNER=${S_REST%% *}; else S_OWNER=$S_REST; fi
-      held_note=$(g log -1 --grep='^claim ' --format=%s "$TIP")
-      held_note=${held_note#claim }
+      held_note=$(printf '%s\n' "$log" | grep -m1 -E '^[0-9]+ claim ')
+      held_note=${held_note#* claim }
       case $held_note in *' '*) held_note=${held_note#* } ;; *) held_note= ;; esac
       S_KIND=live
-      [ "$age" -gt "$STALE" ] && S_KIND=stale
-      S_LINE="$S_KIND $S_OWNER $age${held_note:+ $held_note}"
+      [ "$S_AGE" -gt "$STALE" ] && S_KIND=stale
+      S_LINE="$S_KIND $S_OWNER $S_AGE${held_note:+ $held_note}"
       ;;
     end) S_KIND=ended; S_OWNER=${S_REST%% *}; S_LINE="ended $S_REST" ;;
   esac
@@ -176,25 +177,20 @@ case $cmd in
     has_remote || { echo claimed; exit 0; }
     tries=0
     while :; do
-      if ! read_tip; then
-        tries=$((tries + 1))
-        [ $tries -ge 3 ] && { echo "claimed offline"; exit 0; }
-        sleep "$RETRY"
-        continue
+      if read_tip; then
+        describe
+        case $S_KIND in
+          none) how=claimed; put "$TIP" "claim $owner $note" ;;
+          live)
+            [ "$S_OWNER" = "$owner" ] || { printf '%s\n' "$S_LINE"; exit 3; }
+            how=claimed; put "$TIP" "beat $owner" ;;
+          *) how="took over $S_LINE"; put "$TIP" "claim $owner $note" ;;
+        esac
+        case $? in
+          0) printf '%s\n' "$how"; exit 0 ;;
+          1) continue ;;
+        esac
       fi
-      describe
-      prev=$S_LINE
-      case $S_KIND in
-        none) how=claimed; put "$TIP" "claim $owner $note" ;;
-        live)
-          [ "$S_OWNER" = "$owner" ] || { printf '%s\n' "$S_LINE"; exit 3; }
-          how=claimed; put "$TIP" "beat $owner" ;;
-        *) how="took over $prev"; put "$TIP" "claim $owner $note" ;;
-      esac
-      case $? in
-        0) printf '%s\n' "$how"; exit 0 ;;
-        1) continue ;;
-      esac
       tries=$((tries + 1))
       [ $tries -ge 3 ] && { echo "claimed offline"; exit 0; }
       sleep "$RETRY"
@@ -259,11 +255,12 @@ case $cmd in
     ;;
 
   ended)
+    days=$id
     has_remote || exit 0
     g fetch -q --prune origin "+refs/heads/slice/live-*:refs/slice/live/*" >/dev/null 2>&1 || { echo offline; exit 0; }
     g for-each-ref --format='%(refname:lstrip=3) %(objectname)' refs/slice/live/ | while read -r lid TIP; do
       describe
-      [ "$S_KIND" = ended ] && [ "$age" -gt $((id * 86400)) ] && echo "$lid"
+      [ "$S_KIND" = ended ] && [ "$S_AGE" -gt $((days * 86400)) ] && echo "$lid"
     done
     exit 0
     ;;
