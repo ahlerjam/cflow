@@ -81,8 +81,9 @@ run_orch() {
   if [ -n "$SLICE_ORCH_CMD" ]; then
     SLICE_PLAN_ID=$id SLICE_AGENT_BRANCH=$br sh -c "$SLICE_ORCH_CMD" >> "$LOG" 2>&1
   else
-    SLICE_PLUGIN_DIR="$PLUGIN" claude -p --plugin-dir "$PLUGIN" "start plan $id" --model sonnet \
-      --permission-mode dontAsk --allowedTools 'Bash,Read,Edit,Write,Glob,Grep,Skill' \
+    SLICE_PLUGIN_DIR="$PLUGIN" claude -p --plugin-dir "$PLUGIN" "start plan $id" --model sonnet --name "slice-run-$id" \
+      --settings '{"crossSessionInbound":"accept"}' --permission-mode dontAsk \
+      --allowedTools 'Bash,Read,Edit,Write,Glob,Grep,Skill,ToolSearch,SendMessage,ListAgents' \
       --output-format stream-json --verbose >> "$LOG" 2>&1
   fi
 }

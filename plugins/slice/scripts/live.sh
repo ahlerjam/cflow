@@ -1,17 +1,16 @@
 #!/bin/sh
-# Live ref of a slice plan: who runs it, heartbeat, stop signal, messages. Only git, pgrep, ps and coreutils.
+# Live ref of a slice plan: the lock against double starts, with heartbeat. Only git, pgrep, ps and coreutils.
 # usage: live.sh status <dir> <id>
-#        live.sh claim <dir> <id> <owner> <note>   beat <dir> <id> <owner> [inbox file]
-#        live.sh stop <dir> <id> <reason>          tell <dir> <id> <text>
+#        live.sh claim <dir> <id> <owner> <note>   beat <dir> <id> <owner>
 #        live.sh end <dir> <id> <owner> <state>    watch <dir> <id> <owner> <seconds> [push-run]
 #        live.sh alive <dir> <id> <process>        kill <dir> <id> <process>
-# State is the branch slice/live-<id> on origin: a chain of empty-tree commits (claim, beat, stop, end, msg).
-# Pushes are plain, never forced; a rejected push is the lock. msg commits never change owner or age.
+# State is the branch slice/live-<id> on origin: a chain of empty-tree commits (claim, beat, end).
+# Pushes are plain, never forced; a rejected push is the lock.
 # A claim or beat older than SLICE_STALE_S seconds (default 900) is stale.
-# Exit: 0 ok, 1 not running, 2 offline (stop, tell), 3 held by another owner, 4 stop requested, 5 run lost.
+# Exit: 0 ok, 2 usage, 3 held by another owner, 5 run lost.
 # watch looks for a process whose command line holds SLICE_WATCH_PROC (default <owner>); alive prints alive or
 # gone for <process>, kill ends it. Other live.sh calls and the caller's own shells never count.
-# Without an origin remote nothing is held: status prints none, stop and tell print not running.
+# Without an origin remote nothing is held: status prints none.
 
 STALE=${SLICE_STALE_S:-900}
 POLL=${SLICE_POLL_S:-20}
@@ -53,45 +52,35 @@ read_tip() {
   return 1
 }
 
-# Judges TIP by its latest commit that is not a msg. Sets BASE, S_KIND, S_OWNER, S_REST, S_LINE.
+# Judges TIP by its subject. Sets S_KIND, S_OWNER, S_REST, S_LINE; a tip of any other kind counts as none.
 describe() {
-  BASE= S_KIND=none S_OWNER= S_REST= S_LINE=none
+  S_KIND=none S_OWNER= S_REST= S_LINE=none
   [ -n "$TIP" ] || return 0
-  BASE=$(g log --format='%H %s' "$TIP" | grep -v -m1 '^[0-9a-f]* msg$')
-  BASE=${BASE%% *}
-  [ -n "$BASE" ] || return 0
-  subj=$(g log -1 --format=%s "$BASE")
-  ct=$(g log -1 --format=%ct "$BASE")
+  subj=$(g log -1 --format=%s "$TIP")
+  ct=$(g log -1 --format=%ct "$TIP")
   age=$(( $(date +%s) - ct ))
   kind=${subj%% *}
   case $subj in *' '*) S_REST=${subj#* } ;; esac
   case $kind in
     claim|beat)
       if [ "$kind" = claim ]; then S_OWNER=${S_REST%% *}; else S_OWNER=$S_REST; fi
-      note=$(g log --format=%s "$BASE" | grep -m1 '^claim ')
-      note=${note#claim }
-      case $note in *' '*) note=${note#* } ;; *) note= ;; esac
+      held_note=$(g log --format=%s "$TIP" | grep -m1 '^claim ')
+      held_note=${held_note#claim }
+      case $held_note in *' '*) held_note=${held_note#* } ;; *) held_note= ;; esac
       S_KIND=live
       [ "$age" -gt "$STALE" ] && S_KIND=stale
-      S_LINE="$S_KIND $S_OWNER $age${note:+ $note}"
+      S_LINE="$S_KIND $S_OWNER $age${held_note:+ $held_note}"
       ;;
-    stop) S_KIND=stopping; S_LINE="stopping $age $S_REST" ;;
     end) S_KIND=ended; S_OWNER=${S_REST%% *}; S_LINE="ended $S_REST" ;;
   esac
 }
 
-# put <parent> <subject> [body]: commits and pushes. Returns 0 pushed, 1 rejected (TIP is
+# put <parent> <subject>: commits and pushes. Returns 0 pushed, 1 rejected (TIP is
 # re-read), 2 origin unreachable or the push failed for another reason.
 put() {
   tree=$(g hash-object -w -t tree /dev/null) || return 2
-  if [ -n "$3" ]; then body=$3; else body=; fi
-  if [ -n "$1" ]; then
-    if [ -n "$body" ]; then NEW=$(g -c commit.gpgsign=false commit-tree "$tree" -p "$1" -m "$2" -m "$body")
-    else NEW=$(g -c commit.gpgsign=false commit-tree "$tree" -p "$1" -m "$2"); fi
-  else
-    if [ -n "$body" ]; then NEW=$(g -c commit.gpgsign=false commit-tree "$tree" -m "$2" -m "$body")
-    else NEW=$(g -c commit.gpgsign=false commit-tree "$tree" -m "$2"); fi
-  fi
+  if [ -n "$1" ]; then NEW=$(g -c commit.gpgsign=false commit-tree "$tree" -p "$1" -m "$2")
+  else NEW=$(g -c commit.gpgsign=false commit-tree "$tree" -m "$2"); fi
   [ -n "$NEW" ] || return 2
   parent=$1
   if g push -q origin "$NEW:$RB" >/dev/null 2>&1; then
@@ -104,33 +93,13 @@ put() {
   return 1
 }
 
-# After describe: 4 with "stop <reason>", 5 with "lost <owner>", else 0.
+# After describe: 5 with "lost <owner>", else 0.
 guard() {
   case $S_KIND in
-    stopping) printf 'stop %s\n' "$S_REST"; return 4 ;;
     live|stale|ended)
       if [ "$S_OWNER" != "$owner" ]; then printf 'lost %s\n' "$S_OWNER"; return 5; fi ;;
   esac
   return 0
-}
-
-# Appends the msg commits after BASE up to <tip> to the inbox file, oldest first.
-deliver() {
-  [ -n "$inbox" ] && [ -n "$BASE" ] || return 0
-  shas=$(g rev-list --reverse "$BASE..$1")
-  [ -n "$shas" ] || return 0
-  if [ ! -f "$inbox" ]; then
-    mkdir -p "$(dirname "$inbox")"
-    ex=$(g rev-parse --git-path info/exclude)
-    case $ex in /*) ;; *) ex=$dir/$ex ;; esac
-    mkdir -p "$(dirname "$ex")"
-    grep -qxF '.slice/plans/*/inbox.md' "$ex" 2>/dev/null || echo '.slice/plans/*/inbox.md' >> "$ex"
-  fi
-  for s in $shas; do
-    ts=$(TZ=UTC g log -1 --date=format-local:%Y-%m-%dT%H:%M:%SZ --format=%cd "$s")
-    text=$(g log -1 --format=%b "$s")
-    printf '%s\n' "$text" | sed "1s/^/- [$ts] /;1!s/^/  /" >> "$inbox"
-  done
 }
 
 beat_once() {
@@ -139,10 +108,9 @@ beat_once() {
   describe
   guard || return $?
   [ "$S_KIND" = ended ] && return 0
-  old=$TIP oldbase=$BASE
   put "$TIP" "beat $owner"
   case $? in
-    0) BASE=$oldbase; deliver "$old"; return 0 ;;
+    0) return 0 ;;
     2) echo offline; return 0 ;;
   esac
   describe
@@ -213,7 +181,7 @@ case $cmd in
       describe
       prev=$S_LINE
       case $S_KIND in
-        none) how=claimed; put "" "claim $owner $note" ;;
+        none) how=claimed; put "$TIP" "claim $owner $note" ;;
         live)
           [ "$S_OWNER" = "$owner" ] || { printf '%s\n' "$S_LINE"; exit 3; }
           how=claimed; put "$TIP" "beat $owner" ;;
@@ -230,52 +198,9 @@ case $cmd in
     ;;
 
   beat)
-    owner=$1 inbox=$2
+    owner=$1
     beat_once
     exit $?
-    ;;
-
-  stop)
-    reason=$(oneline "$1")
-    has_remote || { echo "not running"; exit 1; }
-    i=0
-    while [ $i -lt 3 ]; do
-      read_tip || { echo offline; exit 2; }
-      describe
-      case $S_KIND in
-        none|ended) echo "not running"; exit 1 ;;
-        stopping) echo "stop requested"; exit 0 ;;
-      esac
-      put "$TIP" "stop $reason"
-      case $? in
-        0) echo "stop requested"; exit 0 ;;
-        2) echo offline; exit 2 ;;
-      esac
-      i=$((i + 1))
-    done
-    echo "stop not recorded"
-    exit 2
-    ;;
-
-  tell)
-    text=$1
-    has_remote || { echo "not running"; exit 1; }
-    i=0
-    while [ $i -lt 3 ]; do
-      read_tip || { echo offline; exit 2; }
-      describe
-      case $S_KIND in
-        none|ended|stopping) echo "not running"; exit 1 ;;
-      esac
-      put "$TIP" msg "$text"
-      case $? in
-        0) echo delivered; exit 0 ;;
-        2) echo offline; exit 2 ;;
-      esac
-      i=$((i + 1))
-    done
-    echo "message not recorded"
-    exit 2
     ;;
 
   end)
@@ -308,7 +233,6 @@ case $cmd in
 
   watch)
     owner=$1 secs=$2 push=$3
-    inbox=$dir/.slice/plans/$id/inbox.md
     set_anc
     start=$(date +%s)
     lastbeat=
@@ -319,7 +243,6 @@ case $cmd in
         lastbeat=$now
         out=$(beat_once)
         case $? in
-          4) kill_pids; printf 'stopped %s\n' "${out#stop }"; exit 0 ;;
           5) kill_pids; printf '%s\n' "$out"; exit 0 ;;
         esac
         if [ "$push" = push-run ]; then

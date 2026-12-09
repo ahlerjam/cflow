@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { spawnSync } from 'node:child_process'
-import { mkdtempSync, writeFileSync, readFileSync, rmSync, readdirSync, existsSync } from 'node:fs'
+import { spawn, spawnSync } from 'node:child_process'
+import { mkdtempSync, writeFileSync, readFileSync, rmSync, readdirSync, existsSync, openSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
@@ -466,4 +466,178 @@ echo '{"type":"system","subtype":"api_retry"}'
 `)
   assert.equal(r.code, 0, r.out)
   assert.match(r.out, /total cost \$8\.00/)
+})
+
+// Native messages between builder and run control (plan 20261208-slice-nachrichten).
+const runSkill = () => readFileSync(join(root, 'skills/run/SKILL.md'), 'utf8')
+const sliceSkill = () => readFileSync(join(root, 'skills/slice/SKILL.md'), 'utf8')
+const sleep = ms => new Promise(resolve => setTimeout(resolve, ms))
+const readOr = file => existsSync(file) ? readFileSync(file, 'utf8') : ''
+
+async function until (check, ms) {
+  for (const end = Date.now() + ms; Date.now() < end; await sleep(2000)) {
+    if (check()) return true
+  }
+  return Boolean(check())
+}
+
+// The run profile with the sandbox off: a sandboxed session cannot start its own sandbox inside the sandbox of the
+// run that executes these tests (its Bash calls hang).
+function runSettings (dir) {
+  const settings = JSON.parse(readFileSync(join(root, 'profiles/run.json'), 'utf8'))
+  settings.sandbox = { enabled: false }
+  const file = join(dir, 'run-settings.json')
+  writeFileSync(file, JSON.stringify(settings))
+  return file
+}
+
+// A real `claude -p` session on haiku with a cost cap; its process group ends with the test.
+function session (t, dir, log, args, env = {}) {
+  const p = spawn('claude', ['-p', ...args, '--model', 'haiku', '--max-budget-usd', '0.5'], {
+    cwd: dir,
+    env: { ...process.env, ...env },
+    detached: true,
+    stdio: ['ignore', openSync(join(dir, `${log}.out`), 'w'), openSync(join(dir, `${log}.err`), 'w')]
+  })
+  t.after(() => { try { process.kill(-p.pid, 'SIGKILL') } catch {} })
+  return p
+}
+
+const exited = p => new Promise(resolve => p.exitCode !== null ? resolve() : p.on('exit', resolve))
+
+test('messages f1 builders accept messages and carry the plan id as their name', () => {
+  for (const p of ['run.json', 'cloud.json']) {
+    const s = JSON.parse(readFileSync(join(root, 'profiles', p), 'utf8'))
+    assert.equal(s.crossSessionInbound, 'accept', p)
+    for (const tool of ['SendMessage', 'ListAgents']) assert.ok(s.permissions.allow.includes(tool), `${p} allows ${tool}`)
+  }
+  const cmd = runSkill().split('\n').find(l => l.includes("claude --name <id> -p '<GOAL>'"))
+  assert.ok(cmd, 'builder command with --name <id>')
+  assert.match(cmd, /SLICE_ORCH=<orch>/)
+  assert.match(readFileSync(script('cloud-run.sh'), 'utf8'), /--name "slice-run-\$id"/)
+})
+
+test('messages f2 run control reaches a running builder by name', { timeout: 300000 }, async t => {
+  const dir = repo(tmp(t))
+  const builder = session(t, dir, 'builder', [
+    'Run sleep 10 six times, one at a time. When a message from another session arrives, write its text to got.txt.',
+    '--name', 'slice-e2e-builder', '--permission-mode', 'dontAsk', '--allowedTools', 'Bash(sleep *)', 'Write',
+    '--settings', runSettings(dir)])
+  await sleep(10000)
+  const sender = session(t, dir, 'sender', [
+    'Send the text "HINT: use port 4180" to the session named slice-e2e-builder with the SendMessage tool (load it with ToolSearch first). Then report the result in one line.',
+    '--permission-mode', 'dontAsk', '--allowedTools', 'SendMessage', 'ListAgents', 'ToolSearch'])
+  await exited(sender)
+  const got = join(dir, 'got.txt')
+  assert.ok(await until(() => readOr(got).includes('HINT: use port 4180'), 60000),
+    `got.txt: ${readOr(got)}\nsender: ${readOr(join(dir, 'sender.out'))}\nbuilder: ${readOr(join(dir, 'builder.err'))}`)
+  builder.kill()
+})
+
+test('messages f3 the builder rules say to ask the run control and log under ## Fragen', () => {
+  const lines = sliceSkill().split('\n').filter(l => l.includes('## Fragen'))
+  assert.ok(lines.some(l => /SLICE_ORCH/.test(l) && /SendMessage/.test(l) && /keep working/.test(l)), lines.join('\n'))
+  assert.ok(lines.some(l => /each question/.test(l) && /answer/.test(l)), lines.join('\n'))
+})
+
+test('messages f3 a builder asks the run control about an open point and logs it', { timeout: 420000 }, async t => {
+  const dir = repo(tmp(t))
+  const plan = join(dir, '.slice/plans/p1')
+  spawnSync('mkdir', ['-p', plan])
+  writeFileSync(join(plan, 'spec.md'), 'Type: cli\n\n# Export the contact list\n\n`contacts export` writes the contacts of contacts.json to a file.\nWhich file format the export uses is still open: the owner has not said.\n\n## Decisions\nNone yet.\n')
+  writeFileSync(join(plan, 'features.json'), JSON.stringify({ features: [{ id: 'f1', title: 'Export the contacts', steps: ['Run `contacts export`', 'Sees the export file'], passes: false }] }))
+  writeFileSync(join(dir, 'contacts.json'), '[{"name": "Ada"}]\n')
+  git(dir, 'add', '.slice', 'contacts.json')
+  git(dir, 'commit', '-qm', 'slice: plan p1')
+  const settings = runSettings(dir)
+  session(t, dir, 'orch', [
+    'Run sleep 10 eighteen times, one at a time, and nothing else. Whenever a message from another session arrives, append its full text as one line to asked.txt (Read it first if it exists). Do not answer the message.',
+    '--name', 'slice-e2e-orch', '--permission-mode', 'dontAsk', '--allowedTools', 'Bash(sleep *)', 'Read', 'Write', 'Edit',
+    '--settings', settings])
+  await sleep(10000)
+  const builder = session(t, dir, 'builder', [
+    'You are a slice builder session. Invoke the slice skill with the Skill tool, read the plan, and handle what its spec leaves open exactly as the section "Messages and questions" of the skill says. Do not build the feature; stop once the open point is handled.',
+    '--name', 'slice-e2e-b3', '--plugin-dir', root, '--max-turns', '30', '--permission-mode', 'dontAsk', '--settings', settings],
+  { SLICE_RUN: '1', SLICE_PLAN: 'p1', SLICE_ORCH: 'slice-e2e-orch' })
+  const asked = join(dir, 'asked.txt')
+  assert.ok(await until(() => /format/i.test(readOr(asked)), 300000),
+    `asked.txt: ${readOr(asked)}\nbuilder: ${readOr(join(dir, 'builder.out')).slice(-600)}`)
+  await Promise.race([exited(builder), sleep(60000)])
+  const progress = readOr(join(plan, 'progress.md'))
+  assert.match(progress, /## Fragen[^]*format/i, progress)
+})
+
+test('messages f4 the run control answers from the plan or escalates to the person', () => {
+  const s = runSkill()
+  const i = s.indexOf('## Questions from the builder')
+  assert.ok(i >= 0)
+  const section = s.slice(i).split('\n').slice(0, 9).join('\n')
+  for (const re of [/spec\.md/, /## Decisions/, /decisions\.md/, /code/, /one chat line/, /push notification/i,
+    /relay\s+the person's answer to the builder by name/, /## Fragen/, /never grants tool rights/, /features\.json/]) {
+    assert.match(section, re)
+  }
+})
+
+test('messages f5 the git mailbox is gone', () => {
+  assert.equal(existsSync(script('inbox.mjs')), false)
+  for (const f of ['hooks/hooks.json', 'skills/run/SKILL.md', 'skills/slice/SKILL.md', 'README.md']) {
+    assert.doesNotMatch(readFileSync(join(root, f), 'utf8'), /inbox/, f)
+  }
+  const r = run('sh', [script('live.sh')])
+  assert.equal(r.code, 2)
+  for (const c of ['claim', 'beat', 'end', 'alive', 'kill']) assert.match(r.out, new RegExp(`\\b${c} <dir> <id>`), c)
+  assert.doesNotMatch(r.out, /\bmsg\b|\btell\b|live\.sh stop|inbox/)
+})
+
+function liveRepo (t) {
+  const d = tmp(t)
+  git(d, 'init', '-q', '--bare', 'origin.git')
+  const work = join(d, 'work')
+  spawnSync('mkdir', [work])
+  repo(work)
+  git(work, 'remote', 'add', 'origin', join(d, 'origin.git'))
+  return work
+}
+const live = (dir, env, cmd, ...args) => run('sh', [script('live.sh'), cmd, dir, 'p1', ...args], { env: { ...gitEnv, ...env } })
+
+test('messages f5 live.sh claims, beats and refuses a second owner', t => {
+  const dir = liveRepo(t)
+  assert.equal(live(dir, {}, 'claim', 'o1', 'local').out.trim(), 'claimed')
+  assert.match(live(dir, {}, 'status').out, /^live o1 \d+ local$/m)
+  const second = live(dir, {}, 'claim', 'o2', 'local')
+  assert.equal(second.code, 3)
+  assert.match(second.out, /^live o1 /)
+  assert.equal(live(dir, {}, 'beat', 'o1').code, 0)
+  const lost = live(dir, {}, 'beat', 'o2')
+  assert.equal(lost.code, 5)
+  assert.equal(lost.out.trim(), 'lost o1')
+})
+
+test('messages f5 live.sh takes over a stale run and ends it', t => {
+  const dir = liveRepo(t)
+  live(dir, {}, 'claim', 'o1', 'local')
+  const took = live(dir, { SLICE_STALE_S: '-1' }, 'claim', 'o2', 'cloud')
+  assert.equal(took.code, 0, took.out)
+  assert.match(took.out, /^took over stale o1 \d+ local$/m)
+  assert.match(live(dir, {}, 'status').out, /^live o2 \d+ cloud$/m)
+  assert.equal(live(dir, {}, 'end', 'o2', 'done').out.trim(), 'ended')
+  assert.equal(live(dir, {}, 'status').out.trim(), 'ended o2 done')
+  assert.equal(live(dir, {}, 'claim', 'o3', 'local').out.trim(), 'took over ended o2 done')
+})
+
+test('messages f5 live.sh without a remote holds nothing', t => {
+  const dir = repo(tmp(t))
+  assert.equal(live(dir, {}, 'status').out.trim(), 'none')
+  assert.equal(live(dir, {}, 'claim', 'o1', 'local').out.trim(), 'claimed')
+})
+
+test('messages f6 tell and stop work locally and for cloud runs', () => {
+  const lines = runSkill().split('\n')
+  const i = lines.findIndex(l => l.startsWith('- "tell plan <id>'))
+  const part = lines.slice(i, i + 7).join('\n')
+  assert.match(part, /local run: `SendMessage` with the text to the builder `<id>`/)
+  assert.match(part, /claude -p "<text>" --cloud <session-id>/)
+  assert.match(part, /`STOP: <reason>`/)
+  assert.match(part, /60 s/)
+  assert.match(readFileSync(join(root, 'README.md'), 'utf8'), /[Cc]loud messaging is not tested yet/)
 })
