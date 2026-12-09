@@ -222,3 +222,7 @@ The `total_cost_usd` of every `result` line in a `/goal` session is the session 
   result as harmless, the unsafe direction for a cost cap. Now a deny-list: only known trailing status lines
   (`command_lifecycle`, the only type seen after a final result in all 17 real logs of this session) are skipped,
   anything else still means the session went on. Test for an `api_retry` line after the result.
+- `/code-review medium 692297b..HEAD`: no fix to the rule. It now worries about overcharging (a new harmless status
+  type after the result costs the whole budget), the previous round about undercharging; for a cost cap the
+  overcharge side is the safe one, and the deny-list is easy to extend when a new type shows up in a real log.
+  Applied: the `--charge` comment names the rule, the api_retry test ends with exit 0 and checks the exit code.

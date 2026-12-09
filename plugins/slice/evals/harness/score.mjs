@@ -36,7 +36,8 @@ function errorOf (r) {
 
 // --charge prints one line for run.sh: "idle 0 <error>" for a run that made no model call and cost nothing (left
 // out of the report), else "run <cost> <error>". A builder stopped from outside (time limit 124, signal 128+) or one
-// that did not end right after a result line may have spent more than it reports, so it costs at least its budget.
+// whose log goes on after its last result line (other than TRAILING_STATUS lines) may have spent more than it
+// reports, so it costs at least its budget.
 if (process.argv[2] === '--charge') {
   const [log, budget, rc] = [process.argv[3], Number(process.argv[4]), Number(process.argv[5])]
   if (!existsSync(log) || Number.isNaN(budget) || Number.isNaN(rc)) {
