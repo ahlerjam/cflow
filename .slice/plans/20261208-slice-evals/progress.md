@@ -205,3 +205,7 @@ The `total_cost_usd` of every `result` line in a `/goal` session is the session 
 - Final code 2aa8298: real f5 run under `LC_ALL=de_DE.UTF-8`: budgets `4.00`/`7.21`, both builders scored, report
   printed, 1.57 $, exit 0. Full E2E after the last code change: 39 pass, 0 fail, 1 skipped (engines test of the
   previous plan).
+- `/simplify` on 05e56f0..2aa8298 (four agents): two agents independently found the direct fallback restated the
+  `--charge` line format; restored the single `read` path (the reviewed 05e56f0 form). Not applied: moving the
+  unreadable-log fallback into `score.mjs` (a node crash must still be covered in the shell). The removed result
+  fields stay removed.
