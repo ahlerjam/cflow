@@ -1,0 +1,32 @@
+[
+  {
+    "id": "slice@cflow",
+    "version": "0.14.0",
+    "scope": "user",
+    "enabled": true
+  },
+  {
+    "id": "frontend-design@anthropic-plugin-directory",
+    "version": "1.1.1",
+    "scope": "user",
+    "enabled": true
+  },
+  {
+    "id": "superpowers@anthropic-plugin-directory",
+    "version": "5.0.0",
+    "scope": "user",
+    "enabled": true
+  },
+  {
+    "id": "cockpit@cflow",
+    "version": "0.3.0",
+    "scope": "user",
+    "enabled": true
+  },
+  {
+    "id": "humanizer@cflow",
+    "version": "4.0.0",
+    "scope": "user",
+    "enabled": true
+  }
+]

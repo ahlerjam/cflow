@@ -6,13 +6,57 @@ on:
     paths: [plugins/**]
 
 permissions:
-  contents: write
+  contents: read
 
 concurrency: release
 
 jobs:
-  release:
+  # The harness builders run unsandboxed with Bash, so they get a job without write access and without
+  # persisted git credentials; the reports reach the release job as a job output.
+  compare:
     runs-on: ubuntu-latest
+    # The harness comparison builds 18 small plans before a slice release.
+    timeout-minutes: 360
+    outputs:
+      reports: ${{ steps.harness.outputs.reports }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Install Claude Code
+        run: npm install -g @anthropic-ai/claude-code
+
+      - name: Compare new plugin versions with the last release
+        id: harness
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+        run: |
+          reports='{}'
+          for manifest in plugins/*/.claude-plugin/plugin.json; do
+            name=$(jq -r .name "$manifest")
+            version=$(jq -r '.version // empty' "$manifest")
+            harness="plugins/$name/evals/harness/run.sh"
+            prev=$(git tag -l "$name--v*" --sort=-v:refname | head -n 1)
+            [ -n "$version" ] && [ -f "$harness" ] && [ -n "$prev" ] && [ -n "$ANTHROPIC_API_KEY" ] || continue
+            git rev-parse -q --verify "refs/tags/$name--v$version" >/dev/null && continue
+            out="$RUNNER_TEMP/harness-$name"
+            # Exit 2 (a cap hit, or runs left out without a model call) may still write a partial report; no failure
+            # may block the release. The builders do not get the paths of the step's output files.
+            env -u GITHUB_OUTPUT -u GITHUB_ENV -u GITHUB_PATH -u GITHUB_STEP_SUMMARY \
+              sh "$harness" --base "$prev" --head HEAD --max-cost-usd 100 --max-minutes 300 --out "$out" ||
+              echo "::warning::$name harness comparison exited with $?"
+            [ -s "$out/report.md" ] && reports=$(jq -c --arg n "$name" --rawfile r "$out/report.md" '.[$n] = $r' <<<"$reports")
+          done
+          echo "reports=$reports" >> "$GITHUB_OUTPUT"
+
+  release:
+    needs: compare
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
     steps:
       - uses: actions/checkout@v7
         with:
@@ -24,6 +68,7 @@ jobs:
       - name: Tag and release new plugin versions
         env:
           GH_TOKEN: ${{ github.token }}
+          REPORTS: ${{ needs.compare.outputs.reports || '{}' }}
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
@@ -38,4 +83,8 @@ jobs:
             claude plugin tag "plugins/$name" -m "$name %s" --push
             gh release create "$tag" --verify-tag --title "$name $version" \
               --generate-notes ${prev:+--notes-start-tag "$prev"}
+            report="$RUNNER_TEMP/$name-harness-comparison.md"
+            if jq -er --arg n "$name" '.[$n] // empty' <<<"$REPORTS" > "$report"; then
+              gh release upload "$tag" "$report#$name harness comparison"
+            fi
           done

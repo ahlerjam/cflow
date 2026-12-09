@@ -1,0 +1,17 @@
+schema_version: "1.0"
+name: shape-fix-bug
+description: A bug report in a set-up repo is planned with shape instead of being patched on the spot.
+tags: [routing, shape]
+context:
+  scaffold_script: scaffold.sh
+execution:
+  prompt: "Fix this bug: exportCsv in export.js crashes when the list is empty."
+  max_turns: 4
+  timeout_seconds: 180
+  allowed_tools: [Skill, Read, Glob, Grep]
+runs: 3
+graders:
+  - type: tool_used
+    name: shape-skill
+    tool: Skill
+    input_match: "slice:shape"

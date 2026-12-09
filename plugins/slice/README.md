@@ -8,8 +8,8 @@ At a glance:
 - The builder model follows the size of the plan: Sonnet for small changes, Opus otherwise, Opus with an Opus advisor for large plans. The acceptance runs on Sonnet.
 - A run cost between about 0.6 $ and 10 $ in tests, depending on size. There is no dollar cap, and an hourly routine starts pending plans unattended, so its spend is not capped either.
 - Proven in real runs: the full path locally and in the cloud, the check-in routine end to end, and parallel cloud runs with a safe merge.
-- Not proven or untested: better code than Claude Code alone, cloud builders longer than about 11 minutes, the changelog doc, the web-chat way. The automatic cloud start drives `claude --cloud` through `expect`, which is undocumented. Not tested in a real run yet: the gate's checks of the builder's tests, the acceptance of a partial run and the guard's `onFailure: block`. Stopping a cloud run, messages to a run, takeover of a stale run and the refused second claim ran in the cloud only once or twice each (see [Limits](#limits)); the shorter cloud task is untested.
-- Tested with Claude Code 2.1.318. No minimum version is known.
+- Not proven or untested: better code than Claude Code alone, cloud builders longer than about 11 minutes, the changelog doc, the web-chat way. The automatic cloud start drives `claude --cloud` through `expect`, which is undocumented. Not tested in a real run yet: the gate's checks of the builder's tests, the acceptance of a partial run and the guard's `onFailure: block`. Takeover of a stale run and the refused second claim ran in the cloud only once or twice each (see [Limits](#limits)); cloud messaging (messages and stops to a cloud run) is not tested yet, and the shorter cloud task is untested.
+- Tested with Claude Code 2.1.318; the builder plugin list of 0.14.0 with 2.1.311. No minimum version is known. The plugin list in cloud builders is untested. What changed: [Changelog](#changelog).
 
 New to slice? The [guide](GUIDE.md) covers everything you do with it. This README is the overview and the reference.
 
@@ -39,7 +39,7 @@ Every path ends at the same gate. Only a green test run moves work to the agent 
 | Claude Code | the plugin, and the builder and acceptance sessions it starts with `claude -p` | `claude --version` |
 | git | worktrees, run branches, commits | `git --version` |
 | Node.js with `npx` | the guard hook in run sessions; `npx` starts the headless Playwright server for features with screens | `node --version`, `npx --version` |
-| POSIX `sh` with `pgrep` and `ps` (procps on Linux) | `scripts/live.sh` (heartbeat, stop, messages, wait loop) and the cloud supervisor | `command -v sh pgrep ps` |
+| POSIX `sh` with `pgrep` and `ps` (procps on Linux) | `scripts/live.sh` (lock, heartbeat, wait loop) and the cloud supervisor | `command -v sh pgrep ps` |
 
 Optional: a git remote so slice can push the agent branch, a GitHub remote for cloud runs and the check-in routine, `expect` to start cloud runs without a paste line, slice enabled in your claude.ai account for the routine, the Claude Docs connector for a changelog doc, and a language server for each language in the repo (setup offers the official `*-lsp` plugins).
 
@@ -81,10 +81,12 @@ You never call the parts by name. In a set-up repo the SessionStart hook tells C
 | SessionStart hook | `hooks/hooks.json`, `scripts/session-context.sh` | Adds about 700 characters to each of your sessions in a set-up repo. Silent without the marker and in run sessions. |
 | Guard hook | `hooks/hooks.json`, `scripts/guard-features.mjs` | Keeps the plan's `features.json` unchanged except for `passes` in run sessions, see [Checks](#how-the-rules-reach-the-model). |
 | Run profiles | `profiles/run.json`, `profiles/cloud.json` | Settings for builder and acceptance, see [Run profiles](#run-profiles). |
-| MCP configs | `mcp/playwright.json`, `mcp/context7.json` | A headless Playwright server for features with screens, and Context7 for library docs. |
+| MCP configs | `mcp/playwright.json`, `mcp/context7.json` | A headless Playwright server for features with screens (pinned to `@playwright/mcp@0.0.86`), and Context7 for library docs. |
 | Cloud starter | `scripts/cloud-start.exp` | Drives `claude --cloud` through `expect` and prints the session link. |
-| Live ref | `scripts/live.sh` | A lock and mailbox per plan on origin (branch `slice/live-<id>`): claim, heartbeat, stop, messages, end, finding and ending the builder process, and the wait loop of non-interactive run control. See [Live ref, stop and messages](#live-ref-stop-and-messages). |
+| Live ref | `scripts/live.sh` | A lock per plan on origin (branch `slice/live-<id>`): claim, heartbeat, end, finding and ending the builder process, and the wait loop of non-interactive run control. See [Live ref](#live-ref). |
 | Cloud supervisor | `scripts/cloud-run.sh` | Runs inside a cloud session: fetches the agent branch, starts the nested run control detached, runs it at most 3 times and reports `DONE` or `FAILED`. |
+| Merge helper | `scripts/merge-agent.sh` | Merges the agent branch into the run branch for the gate: exit 0 clean, 3 on a conflict (paths on stdout, merge left in progress), 1 on other errors. |
+| Secrets check | `scripts/secrets-check.sh` | Names each variable in the copied files whose value looks like a live production key, never the value. |
 
 `/slice:setup`, `/slice:shape` and `/slice:run` exist as slash commands for the rare case that a sentence is routed the wrong way.
 
@@ -173,10 +175,11 @@ A plan lives in `.slice/plans/<id>/` on the agent branch, with the id `YYYYMMDD-
 | `spec.md` | `shape` | Product level only. First line `Type: <cli\|web\|api\|library\|data-job>`, then purpose, users, what they can do, `## Decisions` (stack, storage, every assumption), `## Quality bar`, `## Access` (env var names), `## Context` (existing code). |
 | `features.json` | `shape` | `{"features": [{"id": "f1", "title": "...", "steps": ["User does X", "Sees Y"], "passes": false, "ui": true}]}` in build order. `ui` marks features with screens. After planning only `passes` may change. |
 | `state.json` | `shape`, `run` | See [Plan state fields](#plan-state-fields). The builder never writes it. |
-| `progress.md` | the builder | Notes, reasons for open features, `## Needs decision`, `## Recipe changes`, `## Replies` (answers to your messages). |
-| `inbox.md` | `live.sh watch`, in the run worktree only | Messages from you, one entry per message. Excluded from git through the repo's `info/exclude`; the builder reads it and never edits it. |
+| `progress.md` | the builder | Notes, reasons for open features, `## Needs decision`, `## Recipe changes`, `## Fragen` (questions and messages with their answers). |
 
 Decisions from all plans collect in `.slice/decisions.md` on the agent branch.
+
+Builders also share a small memory across plans in `.slice/wissen/` on the agent branch: an `INDEX.md` of at most 100 lines (current state, where things are, verified rules) and a few topic files, each lesson with a date and its origin (plan id, commit). Builders read `INDEX.md` at start and write what the next builder needs that the code does not show; the acceptance judges the changed notes and the report shows their diff. Before every plan the run control runs `scripts/cleanup.sh <repo>` (run worktrees of `done` plans, local run branches of done plans merged into the agent branch over 7 days ago, live refs ended over 7 days ago, logs in the cache over 14 days; `--dry-run` only lists) and `scripts/wissen-check.sh .slice/wissen`; only when that exits 2 (`INDEX.md` over 100 lines, a note without date or origin, two notes with the same summary line) a short Sonnet gardener session fixes and merges notes, never deletes a file (a `moved to <file>` stub stays), marks contradictions as `CONFLICT:` lines and commits `slice: wissen`. "Pflege starten" plans maintenance (duplicate code, rule drift, stale docs) through `shape`; it is never scheduled.
 
 ### Plan states
 
@@ -234,14 +237,15 @@ The builder only works inside the run worktree, and the agent branch moves only 
 
 - The readiness gate checks, before any cost: every step has a concrete action and an observable result; the app can be started (`startCommand`, a recorded recipe, the README, `Makefile` or package scripts, or a greenfield repo whose first feature builds the start); `npx` exists for `ui` features; `.claude/slice-run.json` exists (not in the cloud); `maxTurns` resolves; `testCommand` is set. Missing `## Access` names are only noted. On a gap it lists all of them, names `shape` or `setup`, and starts nothing.
 - A conflict while merging your default branch into the agent branch aborts that merge; the run goes on and records a decision.
-- Secrets: the run copies the untracked, gitignored files that `.worktreeinclude` lists, or `.env` when there is no such file, into the run worktree. Claude Code applies `.worktreeinclude` only to worktrees it creates itself. Copies are never committed or printed.
+- Secrets: the run copies the untracked, gitignored files that `.worktreeinclude` lists, or `.env` when there is no such file, into the run worktree. Claude Code applies `.worktreeinclude` only to worktrees it creates itself. Copies are never committed or printed. `secrets-check.sh` then warns once about each variable whose value starts like a live key (`sk-ant-api`, `sk_live_`, `rk_live_`, `ghp_`, `github_pat_`, `xoxb-`, `AKIA`); the run goes on.
+- A conflict while merging the agent branch into the run branch for the gate goes to the builder once, with the conflicting paths; then the gate runs again from its start. A second conflict is a red gate.
 - The builder command:
 
   ```
   cd <run> && SLICE_RUN=1 SLICE_PLAN=<id> claude -p '<goal>' --output-format stream-json --verbose \
     --model <model> [--fallback-model sonnet] [--advisor <alias>] --effort medium --session-id <uuid> \
     --max-turns <maxTurns> --permission-mode dontAsk --permission-prompts none --settings <settings> \
-    --plugin-dir <slice> [--mcp-config <files>] > <out>/<id>-worker.jsonl 2> <out>/<id>-worker.err
+    --plugin-dir <slice> --strict-mcp-config --mcp-config <files> > <out>/<id>-worker.jsonl 2> <out>/<id>-worker.err
   ```
 
   `--plugin-dir` loads slice from the run control's own directory; a same-named installed copy is replaced, never loaded twice ([plugin name conflicts](https://code.claude.com/docs/en/plugins/loading#name-conflicts)). `--bare` is never used, since it skips hooks and skills. The goal names the feature file and the finish steps:
@@ -250,7 +254,7 @@ The builder only works inside the run worktree, and the agent branch moves only 
   /goal Done means: every feature in .slice/plans/<id>/features.json has passes true, and the finish steps of the slice skill ran: /simplify, /code-review on the plan's diff (and /security-review when the slice skill requires it), a full E2E run with its output shown after the last code change, and for screens a screenshot of each view at 360 and 1280 px. Follow the slice skill. Never change anything in .slice/plans/<id>/features.json except passes. You have at most <maxTurns> turns.
   ```
 - The load check reads the worker file's `system/init` line ([headless docs](https://code.claude.com/docs/en/headless#fail-ci-when-a-plugin-or-mcp-server-doesnt-load)). It fails when `slice` is missing or has a plugin error, or when a plan with screens has no connected `playwright` server. A Context7 server that did not connect is only noted.
-- An interactive run control stays free for chat and is woken by the background task; a second background task, `live.sh watch`, keeps the heartbeat and delivers stop and messages. A non-interactive one (`CLAUDE_CODE_SESSION_ATTENDED=0`, or `CLAUDE_CODE_REMOTE=true`) never ends its turn while the builder runs and calls `live.sh watch` in 540 second slices; in the cloud it also pushes the run branch at each heartbeat.
+- An interactive run control stays free for chat and is woken by the background task; a second background task, `live.sh watch`, keeps the heartbeat. Messages from the builder reach it between tool calls. A non-interactive one (`CLAUDE_CODE_SESSION_ATTENDED=0`, or `CLAUDE_CODE_REMOTE=true`) never ends its turn while the builder runs and calls `live.sh watch` in 540 second slices; in the cloud it also pushes the run branch at each heartbeat.
 - On exit the run control reads the last `result` line. While features are open it resumes with `claude -p --resume <uuid> '<goal>'`, which also restores the goal.
 - An acceptance FAIL sends the builder back once with the FAIL lines. A feature that fails a second time, or fails the acceptance of a halted run, is set back to `passes` false before the gate, so nothing unconfirmed reaches the agent branch.
 - The gate merges the current agent branch into the run branch, compares `features.json` with the `slice: plan` commit, checks the diff for deleted or skipped tests and weaker assertions (the builder wrote those tests), and runs `testCommand`, plus the E2E file when the test command does not cover it. Green: decisions are copied to `.slice/decisions.md`, the state becomes `done` or `partial`, `slice: done <id>` carries the report, the agent branch fast-forwards and is pushed. The run worktree is removed; the run branch stays.
@@ -283,7 +287,7 @@ The upper loop runs once per feature. The finish steps are part of the goal, so 
 
 The builder reloads its rules after a resume or a compaction. Each feature's steps become tests in the repo's one E2E file, and each passing feature is committed as `slice: <fk> <title>`, so a resumed session continues where it stopped. It starts the app from the recorded recipe, reading `.claude/skills/verify/SKILL.md` as a file, and stops every server it started in the same turn: a running background command skips the `/goal` evaluation and keeps `claude -p` alive ([goal](https://code.claude.com/docs/en/goal#background-work-defers-evaluation), [headless](https://code.claude.com/docs/en/headless#background-tasks-at-exit)). Screens run as Playwright code through the headless server's run-code tool, since Chromium cannot start in the sandbox. Before its first call into any library API in a run, the builder looks up the current docs in Context7; run sessions have no web access. With a language server running, it fixes diagnostics after each edit.
 
-The finish steps work on the diff from the parent of the `slice: plan <id>` commit. `/security-review` is added when the diff touches sign-in, secrets, network input or user input; without a remote a subagent reviews instead. Only findings that affect correctness against the spec or the quality bar get fixed ([best practices](https://code.claude.com/docs/en/best-practices)). An ADR is written only for a decision that is costly to reverse and had real alternatives; no other documentation files.
+The finish steps work on the diff from the parent of the `slice: plan <id>` commit. `/security-review` is added when the diff touches sign-in, secrets, network input or user input; without a remote, or when the run may not answer its question before it runs (Claude Code 2.1.323+), a subagent reviews instead. Of the `/code-review` ratings Important, Pre-existing and Nit (2.1.328+), only Important findings that affect correctness against the spec or the quality bar get fixed ([best practices](https://code.claude.com/docs/en/best-practices)). The findings of `/simplify` and `/code-review` are fixed in one round; a second review only checks those fixes for correctness, and remaining style or edge-case remarks go to `progress.md` under `## Later` instead of new commits (one plan once spent about an hour and 36 $ on 17 small commits, each review round finding a new detail). Before building a screen, the builder invokes `frontend-design` when it is among the builder plugins and `taste`, and reads `DESIGN.md` and the design notes in `.slice/wissen/`. An ADR is written only for a decision that is costly to reverse and had real alternatives; no other documentation files.
 
 ### Decisions and reports
 
@@ -300,7 +304,6 @@ Your checkout is never switched or edited. slice works in worktrees under `~/.ca
 | Readiness gate | before every run and cloud start, before any cost | `skills/run/SKILL.md`, step 1 |
 | Load check | after each builder start and resume | `skills/run/SKILL.md`, step 5 |
 | Guard hook | every Edit, Write and Bash call in a run session | `scripts/guard-features.mjs` |
-| Inbox hook | after every tool call in a run session | `scripts/inbox.mjs` |
 | Smoke test | at builder start and after a resume, when features already pass | `skills/slice/SKILL.md`, Start |
 | The feature's E2E steps | every feature, before its commit | `skills/slice/SKILL.md`, Build |
 | `/simplify` | once, when all features pass; E2E runs again | `skills/slice/SKILL.md`, Finish 1 |
@@ -310,6 +313,7 @@ Your checkout is never switched or edited. slice works in worktrees under `~/.ca
 | Screenshots judged by `taste` | features with screens, at 360 and 1280 px | `skills/slice/SKILL.md`, Finish 3 |
 | `/verify` acceptance | after the builder, in a fresh session, when every feature passes or a run halts with some passing | `skills/run/SKILL.md`, step 6 |
 | `testCommand` | before every merge, and again after merging origin when a push was rejected | `skills/run/SKILL.md`, steps 7 and 8 |
+| Skill evals and version comparison | every pull request in cflow, every slice release | [Evals](#evals) |
 
 The acceptance is Claude Code's built-in `/verify`; slice has no reviewer agent of its own. slice asks it for one line per feature, PASS or FAIL with a reason. On its first run in a repo, `/verify` records what worked as the project skill `.claude/skills/verify/SKILL.md`, and builders start the app from that recipe. A project skill named `verify` also makes Claude run it before each commit ([skills docs](https://code.claude.com/docs/en/skills#run-your-checks-before-each-commit)), with no stated exception for unattended sessions, so the run profiles set `skillOverrides` to `"user-invocable-only"` for `verify`.
 
@@ -329,7 +333,7 @@ A plan that builds on unfinished plans records them as `dependsOn` and starts on
 
 "Check my plans" fetches first, then does at most one thing per plan:
 
-1. A `running` plan with no local builder is resumed when its live ref is `ended`, stale or missing, or `stopping` for more than 15 minutes; after a stop it is set to `halted` instead. A plan with a live run is left alone.
+1. A `running` plan with no local builder is resumed when its live ref is `ended`, stale or missing; when the run branch ends with a `slice: stopped` commit it is set to `halted` instead. A plan with a live run is left alone.
 2. A plan halted for a technical reason is resumed once and gets `"checkResumes": 1`; a second technical halt is only reported.
 3. Other halts and `partial` plans are only reported.
 4. When nothing runs, it starts the next startable plan: `queued` first, then `parked`, oldest first, dependencies `done`. It never asks.
@@ -364,7 +368,8 @@ sequenceDiagram
     end
     N->>N: Acceptance and gate
     N->>G: Fast-forward and push the agent branch
-    S->>G: How far is the run, stop or message, through origin
+    S->>G: How far is the run, through origin
+    S->>C: Tell or stop: claude -p --cloud, forwarded to the builder
 ```
 
 Your session hands the plan over through GitHub and is then free; progress comes back only as pushed branches.
@@ -373,24 +378,37 @@ Your session hands the plan over through GitHub and is then free; progress comes
 - The task in `<out>/<id>-cloud-task.txt` carries the marker (usually not committed) and the cflow ref: `cloudPluginRef`, else `slice--v<version>`.
 - `scripts/cloud-start.exp` answers the folder trust prompt and waits for a `claude.ai/code/...` link. Without `expect` or a link, the chat shows `claude --cloud "$(cat <task file>)" --permission-mode auto` to paste in your terminal; the state stays `queued` and `<out>/<id>-cloud-start.log` has the output.
 - The launcher task is short: clone cflow, write the marker, `cloud-run.sh start`, then `cloud-run.sh wait` in a loop until `DONE` or `FAILED`. It is told to create no routines or cron jobs and to kill nothing.
-- `cloud-run.sh start` fetches the agent branch by explicit refspec (a cloud clone holds only the session's branch), unshallows the clone and checks that the plan is on origin; it says the branch is missing only when `git ls-remote` finds nothing. The supervisor then runs the nested run control detached from the launcher, at most 3 times (two retries), 30 s apart. The result is `DONE: plan <id> <state>` for `done`, `partial` or `halted`, and `FAILED` when the plan is still unfinished after the third run. A dead supervisor is restarted by `wait`, up to 3 times.
+- `cloud-run.sh start` fetches the agent branch by explicit refspec (a cloud clone holds only the session's branch), unshallows the clone and checks that the plan is on origin; it says the branch is missing only when `git ls-remote` finds nothing. The supervisor then runs the nested run control detached from the launcher, at most 3 times (two retries), 30 s apart. A run whose last result line is an error about auto mode (Claude Code 2.1.337+ ends `claude -p` that way when auto mode could not check an action) is not retried and ends as `FAILED: auto mode could not check an action`. The result is `DONE: plan <id> <state>` for `done`, `partial` or `halted`, and `FAILED` when the plan is still unfinished after the third run. A dead supervisor is restarted by `wait`, up to 3 times.
 - `claude --cloud` needs an interactive terminal, hence `expect`. The docs describe no supported way to start a cloud session from inside a running session ([Claude Code on the web](https://code.claude.com/docs/en/claude-code-on-the-web)).
 - Your `.env` is not in the cloud clone; set secrets as environment variables of the cloud environment ([set environment variables](https://code.claude.com/docs/en/cloud-environments#set-environment-variables)). Anyone who uses that environment can read them.
 - A foreground command waits 2 minutes by default and at most 10, then moves to the background and is stopped 30 minutes later ([time limits](https://code.claude.com/docs/en/cloud-environments#time-limits)). The launcher's `wait` calls and the nested run control's `watch` calls each end after 540 seconds, inside the 10 minute call timeout, and are repeated; the nested run control itself runs detached under the supervisor and the builder gets an explicit 2 hour background timeout.
 - The cloud session starts in auto mode, offered only when your organization and the model allow it ([permission modes](https://code.claude.com/docs/en/permission-modes)). Cloud sessions install no plugins from the repo's settings and start no language servers.
 
-### Live ref, stop and messages
+### Live ref
 
-Every run claims a live ref: the branch `slice/live-<id>` on origin, a chain of empty commits made with `git commit-tree` (subjects `claim`, `beat`, `stop`, `end`, `msg`). Pushes are plain and never forced; a rejected push means someone else moved the ref first, and that is the lock. If GitHub cannot be reached, a heartbeat prints `offline` and the run goes on. Git calls to origin give up after 30 seconds of stalled transfer.
+Every run claims a live ref: the branch `slice/live-<id>` on origin, a chain of empty commits made with `git commit-tree` (subjects `claim`, `beat`, `end`). It is a lock against double starts, not a channel for messages. Pushes are plain and never forced; a rejected push means someone else moved the ref first, and that is the lock. If GitHub cannot be reached, a heartbeat prints `offline` and the run goes on. Git calls to origin give up after 30 seconds of stalled transfer.
 
-- Claim. Before a plan becomes `running`, the run control claims the ref. A claim fails while another session gave a sign in the last 15 minutes (`SLICE_STALE_S`), so two sessions never run one plan. A claim over a stale, stopped or ended ref takes the run over and resumes on the run branch. After 3 failed tries to reach origin the claim goes on without the lock (`claimed offline`).
+- Claim. Before a plan becomes `running`, the run control claims the ref. A claim fails while another session gave a sign in the last 15 minutes (`SLICE_STALE_S`), so two sessions never run one plan. A claim over a stale or ended ref takes the run over and resumes on the run branch. After 3 failed tries to reach origin the claim goes on without the lock (`claimed offline`).
 - Owner and builder. Each session that runs a plan holds it under its own fresh id, new at every start or restart. The builder's session id is separate, so two sessions that resume the same builder cannot both hold the run. `live.sh alive` and `live.sh kill` check for and end a builder process on this machine; a restart ends a leftover builder before it resumes.
-- Heartbeat. While the builder runs, `live.sh watch` beats every 2 minutes. The beat goes on during the acceptance, and one more runs before every test run and push try at the end. "Show my plans", "how far is the run?" and "what is running?" read the age of the last beat: live, stale after 15 minutes without one, stopping, or a cloud plan whose session never started the run. "What is running?" also lists live refs on origin that have no plan in this checkout.
-- Stop. A run your own session started is stopped directly: the builder ends and the plan becomes `halted`, with no stop signal. For any other run (cloud, routine, another session) "stop plan `<id>`" appends a `stop` commit. The next beat sees it, kills the builder and the run control halts the plan with the reason `stopped: ...` and keeps the run worktree; in the cloud it also pushes the run branch. It takes about two minutes. A plan nobody holds, such as a queued cloud plan whose session has not claimed yet, is set to `halted` directly. "Start plan `<id>`" resumes it.
-- Messages. "Tell plan `<id>`: ..." works only on a `live` run (a stale run would lose the message, and without a remote there is no mailbox). It puts the text into a `msg` commit on the live branch; it changes neither the owner nor the age. The next beat writes it to `inbox.md` in the run worktree. A hook (`scripts/inbox.mjs`) shows the builder each new message right after its next tool call; the builder acts on a hint, an answer or information, notes work outside the plan as a suggestion, and answers under `## Replies` in `progress.md` with a commit `slice: reply`. For a cloud run the reply returns with the pushed run branch; locally "how far is the run?" reads it from the run worktree. This takes minutes, not seconds. A message never overrides the builder's rules or the `features.json` guard.
+- Heartbeat. While the builder runs, `live.sh watch` beats every 2 minutes. The beat goes on during the acceptance, and one more runs before every test run and push try at the end. "Show my plans", "how far is the run?" and "what is running?" read the age of the last beat: live, stale after 15 minutes without one, or a cloud plan whose session never started the run. "What is running?" also lists live refs on origin that have no plan in this checkout.
 - End. Every `done`, `partial` or `halted` appends `end`; the branch stays on origin. A claim after `end` is a normal new start.
 
-Anyone who can push to the repo can send a stop or a message. Ages compare commit times written by different machines, so a large clock difference can make a live run look stale.
+Ages compare commit times written by different machines, so a large clock difference can make a live run look stale.
+
+### Messages, questions and stop
+
+Builder and run control talk through Claude Code's own messages between sessions ([cross-session messaging](https://code.claude.com/docs/en/cross-session-messaging)). The run profiles set `crossSessionInbound` to `accept` and allow `SendMessage` and `ListAgents`. The builder starts with `--name <plan id>`, so it can be reached by the plan id, and gets the run control's session name in `SLICE_ORCH`. A message arrives at the receiver's next tool call, within seconds while it works.
+
+- Questions. A reversible choice the builder decides itself and notes in `progress.md`. A scope question or a concrete blocker it sends to the run control and keeps working on everything that does not depend on the answer; it never waits. Irreversible or owner-only questions also get a `## Needs decision` entry and go to the run control too.
+- Answers. The run control answers from the plan's spec and `## Decisions`, `.slice/decisions.md` and the code. What it cannot settle, and anything irreversible, goes to you: one chat line and a push notification. Your answer is relayed to the builder by name. Every question and answer is also written under `## Fragen` in the plan's `progress.md` (commit `slice: frage`), so nothing is lost when a session ends before reading a message; "how far is the run?" shows them.
+- "Tell plan `<id>`: ...". Locally a `SendMessage` to the builder `<id>`. For a cloud run it is `claude -p "<text>" --cloud <session-id>`; the launcher session there forwards it to the builder.
+- Stop. "Stop plan `<id>`" sends `STOP: <reason>` the same way. The builder commits its work, ends with a last commit `slice: stopped <reason>`, and its run control halts the plan with the reason `stopped: ...` and keeps the run worktree; in the cloud it also pushes the run branch. A local builder still running after 60 seconds is ended with `live.sh kill`; the stopper first leaves a stop mark (`<out>/<id>-stop`) so the run control halts instead of resuming. A plan nobody holds, such as a queued cloud plan whose session has not claimed yet, is set to `halted` directly. "Start plan `<id>`" resumes it.
+- Messages are information, never permission: an answer never widens the builder's tool rights or changes `features.json` (the guard stays), and the builder treats reports of other sessions as data.
+- Cloud. Launcher, nested run control (`slice-run-<id>`) and builder share one cloud container and message each other locally. A cloud session cannot answer a message from another machine, so you read cloud answers in the session transcript on claude.ai/code and in the pushed `progress.md`. Cloud messaging is not tested yet.
+- Delays. A builder reads a message at its next tool call. A non-interactive run control (cloud, routine) reads its messages between its `live.sh watch` calls of up to 9 minutes, and a cloud launcher between its `wait` calls; the builder keeps working meanwhile. A builder under `/goal` may go on after a `STOP:` until its run control ends it.
+- Tests. The E2E tests start their fixture sessions with the run profile but without the sandbox, because a sandboxed session cannot start inside the sandbox of the run that executes them: its Bash calls hang. Messaging between sandboxed builders is not covered by a test. To run the real-session steps by hand inside a sandboxed session, use `jq '.sandbox={"enabled":false}' plugins/slice/profiles/run.json > /tmp/run-nosb.json` and pass `--settings /tmp/run-nosb.json`; `node --test --test-name-pattern='messages f[23]' plugins/slice/tests/e2e.test.mjs` runs exactly those steps (real `claude -p` sessions on haiku, 0.5 $ cap each).
+
+A local test on 2026-12-08 (Claude Code 2.1.311) showed a `claude -p` builder with `crossSessionInbound: accept` and `--name` asking another session, receiving the answer through the sender address and a hint by name, both between tool calls.
 
 ### The check-in routine
 
@@ -429,8 +447,12 @@ The marker `.claude/slice.json` lives in your checkout. Setup writes it and does
 | `changelogDoc` | none | Link to the changelog doc, stored when setup or the first report creates it. |
 | `budgetUsd` | none | Dollar cap for a whole run, only for test runs. |
 | `cloudPluginRef` | `slice--v<version>` | The cflow branch or tag a cloud start clones. Only for testing before a release. |
+| `builderMcp` | none | MCP config files in the repo (paths relative to its root) for servers this project's builders need. Builders and the acceptance load only Context7, the headless Playwright server for screens and these, none of your own, plugin or claude.ai servers. |
+| `builderPlugins` | none | Installed plugins (`name@marketplace`, or a bare name for any marketplace) builders run with besides slice, for example `["frontend-design@anthropic-plugin-directory", "typescript-lsp@claude-plugins-official"]`. Every other installed plugin is off in the builder. Without the field builders keep every installed plugin except superpowers and cockpit; `[]` means slice alone. |
 
 Setup copies `allowedDomains` and `excludedCommands` into `.claude/slice-run.json`, which is what local runs read. After changing them, ask setup to update the run settings.
+
+Setup proposes `builderPlugins` from `claude plugin list --json`: plugins that bring only skills and the language server plugins (`*-lsp`). It leaves out plugins whose hooks ask you or draw UI (superpowers, cockpit), because a builder has nobody to answer, and plugins that only add an MCP server, because every tool definition costs context; builders get the headless Playwright server and Context7 from slice. It writes the list only after you agree.
 
 ### Plan state fields
 
@@ -455,7 +477,8 @@ The reason is stored in `state.json` and in the report; the skills define no fix
 | Any other error, or a failed resume | `halted` or `partial` | no | Read the tail of `~/.cache/slice/<repo>/<id>-worker.err`. |
 | Acceptance failed twice | `halted` or `partial` | no | Read the FAIL lines in the report. |
 | Red gate | `halted` | no | Fix the failing test or `testCommand`, then start again. |
-| Merge conflict, red gate after merging origin, or a third rejected push | `halted` | no | Resolve the conflict on the agent branch, then start again. |
+| Merge conflict the builder could not resolve in its one attempt, merge conflict or red gate after merging origin, or a third rejected push | `halted` | no | Resolve the conflict on the agent branch, then start again. |
+| Cloud: auto mode could not check an action (`FAILED: auto mode could not check an action`, Claude Code 2.1.337+) | unchanged, not retried | no | Read the orchestrator log named in the line, then "start plan `<id>`". |
 | Spend reaches `budgetUsd` (test runs only) | `halted` or `partial` | no | Raise or remove the budget. |
 | Stopped by you | `halted` | no | "start plan `<id>`" resumes. |
 
@@ -472,8 +495,11 @@ The reason is stored in `state.json` and in the report; the skills define no fix
 | Acceptance rounds | one builder retry after FAIL, halt on the second FAIL |
 | Wait loop of a non-interactive run control | `live.sh watch ... 540` per call, 10 minute call timeout; in the cloud each beat pushes the run branch |
 | Cloud launcher wait loop | `cloud-run.sh wait` (540 s) per call, 10 minute call timeout |
-| Live ref | beat every 2 minutes (builder checked every 20 s), stale after 15 minutes (`SLICE_STALE_S`), stop and messages arrive within about 2 minutes |
-| Cloud supervisor | at most 3 nested run control runs (two retries) 30 s apart, at most 3 supervisor restarts by `wait` |
+| Live ref | beat every 2 minutes (builder checked every 20 s), stale after 15 minutes (`SLICE_STALE_S`) |
+| Messages | arrive at the receiver's next tool call; a stop ends a local builder after 60 s at the latest |
+| Cloud supervisor | at most 3 nested run control runs (two retries) 30 s apart, none after auto mode could not check an action, at most 3 supervisor restarts by `wait` |
+| Cloud builder background commands | up to 2 hours (`BASH_DEFAULT_BACKGROUND_TIMEOUT_MS=7200000` in `profiles/cloud.json`) |
+| Gate merge conflict | one builder attempt, then the gate again; a second conflict is a red gate |
 | Live ref, origin access | git calls give up after 30 s of stalled transfer; a claim goes on without the lock after 3 failed tries, 5 s apart |
 | Push after a rejection | at most 3 tries, never with force |
 | Agent branch push before a cloud start | up to 4 retries, 20 s apart, then checked with `git ls-remote` |
@@ -490,7 +516,7 @@ The reason is stored in `state.json` and in the report; the skills define no fix
 | Run control | your session, your model | nested `claude -p`, Sonnet | routine session, Sonnet |
 | Profile for builder and acceptance | `.claude/slice-run.json` | `profiles/cloud.json` | `profiles/cloud.json` |
 | Sandbox | yes | no | no |
-| MCP configs | `playwright.json` for screens; `context7.json` when you have no `context7` server | `playwright.json` for screens; `context7.json` always | as in a cloud session |
+| MCP servers (`--strict-mcp-config`) | `context7.json`, `playwright.json` for screens, the marker's `builderMcp`; none of yours | the same | the same |
 | slice comes from | your installed plugin | a cflow clone at `slice--v<version>` | your claude.ai account |
 | Marker | your checkout | written from the task | written from the routine's prompt |
 | Secrets | `.env` or `.worktreeinclude` files, copied | cloud environment variables | cloud environment variables |
@@ -499,17 +525,17 @@ The reason is stored in `state.json` and in the report; the skills define no fix
 
 ### Run profiles
 
-`profiles/run.json` is the base of `.claude/slice-run.json`. `profiles/cloud.json` has the same permissions and environment, without the sandbox and without `worktree.bgIsolation`, and is used as it is.
+`profiles/run.json` is the base of `.claude/slice-run.json`. Before every start and restart (and before the gardener), `scripts/run-settings.mjs <marker> <base-profile> <installed.json>` writes the builder's settings: the base (`.claude/slice-run.json`, or `profiles/cloud.json` in the cloud) plus `enabledPlugins` false for every installed plugin (`claude plugin list --json`) not in `builderPlugins`. slice always stays on. `profiles/cloud.json` has the same permissions and environment, without the sandbox and without `worktree.bgIsolation`, and is used as it is. Only `cloud.json` sets `BASH_DEFAULT_BACKGROUND_TIMEOUT_MS=7200000` (Claude Code 2.1.336+), so cloud builders may run background commands for up to 2 hours.
 
 | Setting | Value | Why |
 | :- | :- | :- |
-| `permissions.allow` | Bash, Edit, Write, Read, Grep, Glob, LSP, ToolSearch, Skill, Agent, PushNotification, Playwright and Context7 tools | builders run with `dontAsk`, so only these work |
+| `permissions.allow` | Bash, Edit, Write, Read, Grep, Glob, LSP, ToolSearch, Skill, Agent, PushNotification, SendMessage, ListAgents, Playwright and Context7 tools | builders run with `dontAsk`, so only these work |
 | `permissions.deny` | see [Safety](#safety) | no pushes, publishing, web access or credential files |
 | `sandbox` | on, `failIfUnavailable`, `strictAllowlist`, local binding allowed | local only |
 | `worktree.bgIsolation` | `none` | background work edits the run worktree directly; local only |
-| `enabledPlugins` | `playwright@claude-plugins-official: false` | no second, headed browser |
+| `enabledPlugins` | `playwright@claude-plugins-official: false`, plus every installed plugin not in `builderPlugins` (added per run) | no second, headed browser; builders get only the chosen plugins |
 | `skillOverrides` | `verify: user-invocable-only` | your `verify` skill does not run before every builder commit |
-| `crossSessionInbound` | `refuse` | messages from your other sessions are refused |
+| `crossSessionInbound` | `accept` | the builder receives hints, answers and stops from the run control and the person |
 | `env` | `SLICE_RUN=1`, `DISABLE_AUTOUPDATER=1`, `CLAUDE_CODE_RETRY_WATCHDOG=1`, `CLAUDE_CODE_RETRY_WATCHDOG_MAX_USAGE_LIMIT_WAIT_MS=18000000` | marks the run session, no updates mid-run, retries through outages and usage limits |
 
 ### Environment variables
@@ -520,6 +546,7 @@ The reason is stored in `state.json` and in the report; the skills define no fix
 | `SLICE_PLUGIN_DIR` | `cloud-run.sh` | where the builder loads slice from |
 | `SLICE_STALE_S` | you, optional | seconds without a heartbeat before a live ref counts as stale; default 900 |
 | `SLICE_WATCH_PROC` | the run control | makes `live.sh watch` follow the builder or the acceptance process |
+| `SLICE_ORCH` | the run control | its own session name, which the builder sends its questions to |
 | `SLICE_ORCH_CMD`, `SLICE_RETRY_S`, `SLICE_POLL_S`, `SLICE_BEAT_S`, `SLICE_LIVE_RETRY_S`, `SLICE_WAIT_POLL_S` | tests | replace the nested run control command and shorten the pauses of the scripts |
 | `CLAUDE_CODE_DISABLE_ADVISOR_TOOL` | the run control | `1` when the advisor is off |
 | `CONTEXT7_API_KEY` | you, optional | higher Context7 rate limits; works without it |
@@ -548,6 +575,32 @@ Merge what you want to keep from the agent branch first. Then, with no run activ
 3. Remove the worktrees: `git worktree remove ~/.cache/slice/<repo>/agent` (and any `run-<id>` folder), then `rm -rf ~/.cache/slice/<repo>` and `git worktree prune`.
 4. Delete the branches: `git branch -D agent` and each `slice/run-<id>` (`git branch --list 'slice/run-*'`), and on GitHub `git push origin --delete agent`.
 5. Optional: remove `.slice/` from main, uninstall the plugin in `/plugin`, and delete the changelog doc. A recorded `verify` recipe belongs to your repo and can stay.
+
+## Changelog
+
+### 0.14.0
+
+0.14.0 brings everything in epic #22: messages, memory, cleanup, equipment, compatibility and evals; the parts not tested yet are listed at the end.
+
+Added
+- Messages (#16): builders carry the plan id as their session name and accept native Claude Code messages. The run control answers a builder's question from the plan or asks you; "tell plan" and stop work for local and cloud runs. Questions and answers are logged under `## Fragen` in `progress.md`.
+- Memory (#17): builders read and write a shared memory in `.slice/wissen/` on the agent branch; `wissen-check.sh` says when a short gardener session tidies it before a plan.
+- Cleanup (#18): `cleanup.sh` removes stale run worktrees, merged run branches, ended live refs and old logs before every plan; "Pflege starten" writes a maintenance plan and never schedules it; setup offers a `REVIEW.md`.
+- Equipment (#19): the marker field `builderPlugins` and `scripts/run-settings.mjs`. Builders run with the chosen plugins plus slice; superpowers and cockpit are off by default. Screens load `frontend-design` (when listed) and `taste`, and read `DESIGN.md` and the design notes in `.slice/wissen/`. MCP stays minimal: builders and the acceptance run with `--strict-mcp-config` and get Context7, Playwright for screens and the marker's `builderMcp` only.
+- Compatibility (#20): the headless Playwright server is pinned to an exact version; cloud builders may run background commands for up to 2 hours; a cloud run reports an action auto mode could not check instead of retrying; a merge conflict goes back to the builder once before a halt; `secrets-check.sh` flags live-looking keys in copied `.env` files.
+- Evals (#21): skill eval cases run in CI on every pull request (20 $ cap, reported, not a merge gate); `evals/harness/` compares two slice versions on three fixture plans, and the release workflow runs it (100 $ cap).
+
+Changed
+- Finish step: the findings of `/simplify` and `/code-review` are fixed in one round; a second review only checks those fixes; remaining remarks go to `## Later` in `progress.md`.
+
+Removed
+- The git mailbox (its script and the message commits on the live ref); messages are native Claude Code messages now.
+
+Not tested yet
+- Cloud messaging: messages and stops sent to a cloud run.
+- The plugin list in cloud builders: cloud runs write their settings with the same `run-settings.mjs`, but no cloud run has shown the chosen plugins in its builder yet.
+- A minimum Claude Code version in `plugin.json` (`engines`): it needs Claude Code 2.1.323+, and the build machine has 2.1.311.
+- The builder plugin list ran on Claude Code 2.1.311 only (a real `claude -p` start, see `tests/e2e.test.mjs`).
 
 ## Evidence and limits
 
@@ -579,13 +632,36 @@ Real runs, November 2026:
 
 Not seen yet: the changelog doc, cloud builders running longer than about 11 minutes, the web-chat way.
 
+### Evals
+
+Two automatic measurements, both real model calls with a cost cap as an emergency brake:
+
+| What | Where | Runs | Cap |
+| :- | :- | :- | :- |
+| Skill evals: the right skill answers the right sentence, and its answer has the required parts | `evals/<case>/case.yaml` | CI, every pull request, reported but not a merge gate | 20 $ per run |
+| Version comparison: two slice versions build the same fixture plans (CLI, web page, HTTP API), 3 trials each | `evals/harness/` | Release workflow, before a new slice tag; the report is attached to the release | 100 $ per release |
+
+Run the skill evals locally with `claude plugin eval plugins/slice --trust-plugin --scaffold` (the logged-in Claude Code
+is used; `--scaffold` writes each case's marker files into the case's empty workspace). Without `--scaffold` every case
+still loads, but the cases that need a set-up repo fail.
+
+Compare two versions with `sh plugins/slice/evals/harness/run.sh --base <ref> --head <ref>`; options `--fixture
+cli|web|api`, `--trials <n>` (3), `--max-cost-usd <usd>` (100, at least 0.50 $ per planned run), `--max-minutes <n>` (no limit; a run stops after 45 minutes),
+`--model <model>` (`sonnet`), `--out <dir>` and `--dry-run`, which lists the planned runs and calls no model. Each run builds the fixture's plan in a fresh repo with
+the slice skill of that version (with the sandboxed run profile where nested sandboxes work, else the cloud profile),
+then checks the result with the fixture's `hidden.json`: the plan's E2E steps and
+requirements the plan does not state. `report.mjs <results-dir>` writes the Markdown table: E2E steps passed, hidden
+requirements met, cost, minutes, questions to the person (`AskUserQuestion` calls and `Needs decision` entries) and
+changed lines per version. Differences under 3 percentage points count as noise. A later change can be measured
+with and without by comparing the commit before it with the commit after it.
+
 ### Limits
 
 - The wait loop of a non-interactive run control depends on `CLAUDE_CODE_SESSION_ATTENDED=0` (or `CLAUDE_CODE_REMOTE=true`), an undocumented variable.
 - Local runs are sequential. Parallel runs exist only as separate cloud sessions for independent plans.
 - The cloud start through `expect` is undocumented and can break with an update; the paste line is the fallback.
 - Cloud builders longer than about 11 minutes and the suggested timeout values are untested.
-- Tested in cloud sessions once or twice each (five runs on 2026-11-12): the agent branch fetched into a clone that lacked it, the claim, a refused second claim, the takeover of a `running` plan whose holder gave no sign for 40 minutes, a message with the builder's reply, a stop from another machine (halted on origin after about 90 s), a stop of a queued plan nobody held, and a restart of a stopped run with the acceptance repeated. The supervisor's retries and the 30-minute time limit have been tested only against a local bare repository.
+- Tested in cloud sessions once or twice each (five runs on 2026-11-12): the agent branch fetched into a clone that lacked it, the claim, a refused second claim, the takeover of a `running` plan whose holder gave no sign for 40 minutes, a stop of a queued plan nobody held, and a restart of a stopped run with the acceptance repeated. Those runs used the former git mailbox for messages and stops; cloud messaging is not tested yet. The supervisor's retries and the 30-minute time limit have been tested only against a local bare repository.
 - Working with slice directly in the web chat needs slice in your claude.ai account and has not been tried.
 - Per the docs, a routine turns off after 72 hours without a GitHub connection, and a run can stop to wait when auto mode blocks too many actions in a row ([routines](https://code.claude.com/docs/en/routines)).
 - The changelog doc has not been seen working; the merge commit always carries the report.

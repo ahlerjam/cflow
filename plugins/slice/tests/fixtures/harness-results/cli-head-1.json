@@ -1,0 +1,1 @@
+{"fixture": "cli", "version": "head", "ref": "HEAD", "trial": 1, "profile": "cloud", "e2e": {"passed": 2, "total": 2}, "hidden": {"passed": 3, "total": 4}, "costUsd": 1.10, "minutes": 5.0, "questions": 0, "changedLines": 70}

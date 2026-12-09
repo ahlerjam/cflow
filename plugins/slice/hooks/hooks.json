@@ -31,14 +31,6 @@
             "command": "[ \"$SLICE_RUN\" != 1 ] || node \"${CLAUDE_PLUGIN_ROOT}\"/scripts/guard-features.mjs post"
           }
         ]
-      },
-      {
-        "hooks": [
-          {
-            "type": "command",
-            "command": "[ \"$SLICE_RUN\" != 1 ] || node \"${CLAUDE_PLUGIN_ROOT}\"/scripts/inbox.mjs"
-          }
-        ]
       }
     ]
   }

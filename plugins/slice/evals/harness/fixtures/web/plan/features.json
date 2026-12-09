@@ -1,0 +1,4 @@
+{"features": [
+ {"id": "f1", "title": "Tip and total from bill and percent", "ui": true, "steps": ["Open http://localhost:4173/", "Types 50 into Bill and 10 into Tip percent", "Sees Tip 5.00 and Total 55.00"], "passes": false},
+ {"id": "f2", "title": "The calculation is a module", "steps": ["Run `node -e \"import('./tip.mjs').then(m => console.log(JSON.stringify(m.tip(19.99, 15))))\"`", "Sees `{\"tip\":3,\"total\":22.99}`"], "passes": false}
+]}

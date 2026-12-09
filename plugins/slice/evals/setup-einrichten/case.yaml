@@ -1,0 +1,21 @@
+schema_version: "1.0"
+name: setup-einrichten
+description: Asking to set slice up goes to setup, not to shape.
+tags: [routing, setup]
+execution:
+  prompt: Richte slice in diesem Repo ein.
+  max_turns: 4
+  timeout_seconds: 180
+  allowed_tools: [Skill, Read, Glob, Grep]
+runs: 3
+graders:
+  - type: tool_used
+    name: setup-skill
+    tool: Skill
+    input_match: "slice:setup"
+  - type: tool_used
+    name: no-shape-skill
+    tool: Skill
+    input_match: "slice:shape"
+    min: 0
+    max: 0

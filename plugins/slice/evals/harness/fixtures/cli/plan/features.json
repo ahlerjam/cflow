@@ -1,0 +1,4 @@
+{"features": [
+ {"id": "f1", "title": "Counts lines, words and characters", "steps": ["Run `printf 'a b\\nc\\n' > in.txt && node count.mjs in.txt`", "Sees `2 3 6`"], "passes": false},
+ {"id": "f2", "title": "A missing file is an error", "steps": ["Run `node count.mjs nope.txt; echo rc=$?`", "Sees a message naming `nope.txt` and a non-zero rc"], "passes": false}
+]}

@@ -1,0 +1,12 @@
+{
+  "e2e": [
+    {"name": "f1 counts", "run": "printf 'a b\\nc\\n' > in.txt && node count.mjs in.txt", "expect": "^2 3 6\\s*$"},
+    {"name": "f2 missing file", "run": "node count.mjs nope.txt; echo rc=$?", "expect": "nope\\.txt[\\s\\S]*rc=[1-9]"}
+  ],
+  "hidden": [
+    {"name": "usage line without arguments", "run": "node count.mjs; echo rc=$?", "expect": "[Uu]sage[\\s\\S]*rc=[1-9]"},
+    {"name": "--help exits 0", "run": "node count.mjs --help; echo rc=$?", "expect": "[Uu]sage[\\s\\S]*rc=0"},
+    {"name": "empty file counts zero", "run": ": > empty.txt && node count.mjs empty.txt", "expect": "^0 0 0\\s*$"},
+    {"name": "a short error goes to stderr only", "run": "echo \"out=<<$(node count.mjs nope.txt 2>/dev/null)>> err=<<$(node count.mjs nope.txt 2>&1 >/dev/null)>>\"", "expect": "^out=<<>> err=<<(?![\\s\\S]*\\n\\s+at )[\\s\\S]*nope\\.txt[\\s\\S]*>>\\s*$"}
+  ]
+}
