@@ -305,3 +305,6 @@ The `total_cost_usd` of every `result` line in a `/goal` session is the session 
   judged directly: one list, two regexes (fold and count) is the right depth. No change.
 - The altitude agent reported after all: it suggests sharing the fold with the test. Not applied: report.mjs runs on
   import, and a separate module only for a test copy of one regex would change production code for no behaviour.
+- `/simplify` on 255b18b..HEAD, all four agents awaited before this note: reuse none, efficiency none,
+  simplification only the known export from report.mjs (not importable), altitude only "literals instead of a
+  string-built class" (minor; would bring back two copies). No change; code unchanged since 33492c1.
