@@ -265,3 +265,7 @@ The `total_cost_usd` of every `result` line in a `/goal` session is the session 
   the broken-source cases check that the quoted source is on the one line, the control test checks that the
   fixture-built file is counted, one constant for the fixture folder, `[\r\n]` without a redundant `+`. Not
   applied: U+2028/U+2029 folding, building the test table lazily.
+- `/simplify` on 50a2989..HEAD (four agents); applied: the CRLF and CR-only cases are one mixed case (checked: it
+  still fails with the old LF-only folding), the non-result case no longer pins the whole field list. Not applied:
+  dropping the number check (a text cost would crash with a raw TypeError again), a temp file in `run.sh`
+  (outside this diff; it already removes the file when scoring fails), a shared setup helper for two tests.
