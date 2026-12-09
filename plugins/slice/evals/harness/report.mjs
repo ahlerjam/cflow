@@ -4,23 +4,36 @@ import { join } from 'node:path'
 
 const NOISE_PP = 3
 
+function fail (message) {
+  console.error(`report.mjs: ${message}`)
+  process.exit(1)
+}
+
 const dir = process.argv[2]
 if (!dir) {
   console.error('usage: report.mjs <results-dir>')
   process.exit(1)
 }
 
-if (!statSync(dir, { throwIfNoEntry: false })?.isDirectory()) {
-  console.error(`report.mjs: not a folder: ${dir}`)
-  process.exit(1)
+if (!statSync(dir, { throwIfNoEntry: false })?.isDirectory()) fail(`not a folder: ${dir}`)
+
+const isScore = s => Number.isFinite(s?.passed) && Number.isFinite(s?.total)
+
+function readResult (file) {
+  let r
+  try {
+    r = JSON.parse(readFileSync(file, 'utf8'))
+  } catch (e) {
+    fail(`${file} is not valid JSON (${e.message})`)
+  }
+  if (typeof r?.fixture !== 'string' || !['base', 'head'].includes(r.version) || !isScore(r.e2e) || !isScore(r.hidden)) {
+    fail(`${file} is not a harness result (needs fixture, version base|head, e2e and hidden scores)`)
+  }
+  return r
 }
 
-const results = readdirSync(dir).filter(f => f.endsWith('.json')).sort()
-  .map(f => JSON.parse(readFileSync(join(dir, f), 'utf8')))
-if (results.length === 0) {
-  console.error(`report.mjs: no result files in ${dir}`)
-  process.exit(1)
-}
+const results = readdirSync(dir).filter(f => f.endsWith('.json')).sort().map(f => readResult(join(dir, f)))
+if (results.length === 0) fail(`no result files in ${dir}`)
 
 const mean = xs => xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : NaN
 const pct = s => s.total ? 100 * s.passed / s.total : 0

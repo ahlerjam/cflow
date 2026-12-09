@@ -873,3 +873,23 @@ test('wissen f6 setup offers a REVIEW.md from a short template, written only aft
   for (const h of ['## What Important means here', '## Cap the nits', '## Do not report']) assert.ok(template.includes(h), h)
   assert.match(template, /at most five Nits/)
 })
+
+for (const [what, content, message] of [
+  ['cut off', '{"fixture": "cli", "versi', /is not valid JSON \(/],
+  ['non-result', '[1]', /is not a harness result \(needs fixture, version base\|head, e2e and hidden scores\)/]
+]) {
+  test(`evals f4 a ${what} result file is named in one line, exit 1`, t => {
+    const d = tmp(t)
+    for (const f of readdirSync(join(root, 'tests/fixtures/harness-results'))) {
+      writeFileSync(join(d, f), readFileSync(join(root, 'tests/fixtures/harness-results', f)))
+    }
+    const bad = join(d, 'cli-head-3.json')
+    writeFileSync(bad, content)
+    const r = run('node', [harness('report.mjs'), d])
+    assert.equal(r.code, 1)
+    assert.equal(r.out.split('\n').filter(Boolean).length, 1, r.out)
+    assert.ok(r.out.startsWith(`report.mjs: ${bad} `), r.out)
+    assert.match(r.out, message)
+    assert.doesNotMatch(r.out, /\n\s+at /)
+  })
+}

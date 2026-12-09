@@ -233,3 +233,11 @@ The `total_cost_usd` of every `result` line in a `/goal` session is the session 
   result-line helper (would mostly refactor older tests outside this diff), inlining the one-element
   `TRAILING_STATUS` set (it is the place to add a status type a real log shows), merging the two new tests (they
   expect opposite charges).
+
+## Acceptance fix (f4)
+- Independent acceptance failed f4: a malformed result JSON made `report.mjs` crash with a raw `SyntaxError` stack
+  trace that did not name the file. Reproduced with a cut-off `cli-head-3.json`. Fixed: each result file is read
+  on its own; invalid JSON or a file without fixture, version base|head and e2e/hidden scores stops the report
+  with one line `report.mjs: <file> is not valid JSON (...)` / `... is not a harness result (...)` and exit 1. All
+  error exits go through one `fail()`. Tests for a cut-off and a non-result file (one line, file named, exit 1, no
+  stack). f4 step rerun: table as before, exit 0; the real results of the last f5 run still report. f4 true again.
