@@ -9,7 +9,7 @@ At a glance:
 - A run cost between about 0.6 $ and 10 $ in tests, depending on size. There is no dollar cap, and an hourly routine starts pending plans unattended, so its spend is not capped either.
 - Proven in real runs: the full path locally and in the cloud, the check-in routine end to end, and parallel cloud runs with a safe merge.
 - Not proven or untested: better code than Claude Code alone, cloud builders longer than about 11 minutes, the changelog doc, the web-chat way. The automatic cloud start drives `claude --cloud` through `expect`, which is undocumented. Not tested in a real run yet: the gate's checks of the builder's tests, the acceptance of a partial run and the guard's `onFailure: block`. Takeover of a stale run and the refused second claim ran in the cloud only once or twice each (see [Limits](#limits)); cloud messaging (messages and stops to a cloud run) is not tested yet, and the shorter cloud task is untested.
-- Tested with Claude Code 2.1.332, the minimum `plugin.json` declares (`engines`); the builder plugin list of 0.14.0 with 2.1.311. The plugin list in cloud builders is untested. What changed: [Changelog](#changelog).
+- Tested with Claude Code 2.1.332, the declared minimum; the builder plugin list of 0.14.0 with 2.1.311. The plugin list in cloud builders is untested. What changed: [Changelog](#changelog).
 
 New to slice? The [guide](GUIDE.md) covers everything you do with it. This README is the overview and the reference.
 
