@@ -202,3 +202,6 @@ The `total_cost_usd` of every `result` line in a `/goal` session is the session 
 - `/code-review medium 05e56f0..HEAD` on the simplify commit: no fix needed, nothing breaks the cost cap or a run.
   Kept: the report's cost column shows the logged cost while a stopped run is charged at least its budget, the
   charge line is trusted when `--charge` exits 0, a missing log costs the whole budget, the log is parsed twice.
+- Final code 2aa8298: real f5 run under `LC_ALL=de_DE.UTF-8`: budgets `4.00`/`7.21`, both builders scored, report
+  printed, 1.57 $, exit 0. Full E2E after the last code change: 39 pass, 0 fail, 1 skipped (engines test of the
+  previous plan).
