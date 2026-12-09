@@ -875,8 +875,11 @@ test('wissen f6 setup offers a REVIEW.md from a short template, written only aft
 })
 
 const harnessFixtures = join(root, 'tests/fixtures/harness-results')
-// The line separators report.mjs folds into one space (see fail()).
-const lineBreaks = /\s*[\r\n\u0085\u2028\u2029]\s*/g
+// The line separators report.mjs folds into one space (see fail()): `folded` as fail() applies it, `breakRuns` to count
+// output lines (whitespace-only lines count too).
+const breakChars = '[\\r\\n\\u0085\\u2028\\u2029]'
+const folded = new RegExp(`\\s*${breakChars}\\s*`, 'g')
+const breakRuns = new RegExp(`${breakChars}+`)
 const harnessResult = changes => JSON.stringify({
   ...JSON.parse(readFileSync(join(harnessFixtures, 'cli-head-1.json'), 'utf8')), ...changes
 })
@@ -896,7 +899,7 @@ for (const [what, content, message] of [
     writeFileSync(bad, content)
     const r = run('node', [harness('report.mjs'), d])
     assert.equal(r.code, 1)
-    assert.equal(r.out.split(lineBreaks).filter(Boolean).length, 1, JSON.stringify(r.out))
+    assert.equal(r.out.split(breakRuns).filter(Boolean).length, 1, JSON.stringify(r.out))
     assert.ok(r.out.startsWith(`report.mjs: ${bad} `), r.out)
     assert.match(r.out.trim(), message)
     assert.doesNotMatch(r.out, /\n\s+at /)
@@ -915,7 +918,7 @@ test('evals f4 a broken result file is quoted as node reports it, line breaks fo
   // The same node binary as this test, so both produce the same parse message.
   const r = run(process.execPath, [harness('report.mjs'), d])
   assert.equal(r.code, 1)
-  assert.equal(r.out, `report.mjs: ${bad} is not valid JSON (${parseError.replace(lineBreaks, ' ')})\n`)
+  assert.equal(r.out, `report.mjs: ${bad} is not valid JSON (${parseError.replace(folded, ' ')})\n`)
 })
 
 test('evals f4 a valid harness result built from a fixture still reports', t => {

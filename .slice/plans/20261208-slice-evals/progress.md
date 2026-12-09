@@ -290,3 +290,8 @@ The `total_cost_usd` of every `result` line in a `/goal` session is the session 
   kept as they are. `/simplify` on 89eaffb..HEAD: the test's two copies of the separator set are one `lineBreaks`
   constant now. Not applied: dropping `assert.ok(parseError)` (the code review asked for it), exporting `fail()`
   (report.mjs runs on import). `/security-review` on d5079ed..HEAD: no findings.
+- `/code-review medium 255b18b..HEAD`: the shared `lineBreaks` constant had made the one-line check swallow
+  whitespace-only lines (its `\s*` around a break). Now one list of break characters with two regexes: `folded`
+  (as `fail()` applies it) and `breakRuns` (to count lines; a line of spaces counts). Not applied: a module shared
+  with report.mjs (report.mjs runs on import), NEL/U+2029 cases, the mirror nature of the exact test (the one-line
+  check covers it independently).
