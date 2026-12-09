@@ -261,3 +261,7 @@ The `total_cost_usd` of every `result` line in a `/goal` session is the session 
   from a parsed fixture, so they test only the one bad field, with a check that the unchanged fixture reports.
   Not applied: a file missing a number field stops the report (acceptance asks for a non-zero exit on a broken
   file), type checks for `ref`/`profile` (the harness writes them), line breaks in file paths.
+- `/code-review medium 6b9bf14..HEAD`; applied: a CR-only case (checked: it fails with the old LF-only folding),
+  the broken-source cases check that the quoted source is on the one line, the control test checks that the
+  fixture-built file is counted, one constant for the fixture folder, `[\r\n]` without a redundant `+`. Not
+  applied: U+2028/U+2029 folding, building the test table lazily.

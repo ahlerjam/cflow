@@ -6,7 +6,7 @@ const NOISE_PP = 3
 
 // One line even when a message quotes broken source (V8's JSON errors keep its line breaks).
 function fail (message) {
-  console.error(`report.mjs: ${message.replace(/\s*[\r\n]+\s*/g, ' ')}`)
+  console.error(`report.mjs: ${message.replace(/\s*[\r\n]\s*/g, ' ')}`)
   process.exit(1)
 }
 
