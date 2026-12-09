@@ -53,3 +53,5 @@
   acceptance run with `--strict-mcp-config` (docs: cli-reference, agent-sdk `strictMcpConfig`): Context7 always,
   Playwright for screens, plus the new marker field `builderMcp`. The f4 session test shows `mcp_servers` = context7
   only on Claude Code 2.1.311. The gardener still has no `--mcp-config` and loads the person's servers (unchanged).
+- Final full E2E (node --test plugins/slice/tests/*.test.mjs) after the last code change: 81 tests, 80 pass, 1 skipped
+  (stand-sicherheit f1, engines), 0 fail. No screens in this plan (type library, no `ui` feature), so no screenshots.
